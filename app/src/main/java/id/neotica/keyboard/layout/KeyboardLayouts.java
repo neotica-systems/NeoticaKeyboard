@@ -40,6 +40,8 @@ public final class KeyboardLayouts {
 
     /** Label shown in the Emoji key's long-press popup to launch Keyboard Settings. */
     public static final String POPUP_LABEL_SETTINGS = "Settings";
+    /** Label shown in the ?123 key's long-press popup to open the Emoji panel (emoji key hidden). */
+    public static final String POPUP_LABEL_EMOJI = "Emoji";
 
     // Key visual types
     public static final int TYPE_CHAR = 0;
@@ -208,25 +210,44 @@ public final class KeyboardLayouts {
      * FH-LTR script toggle key on the QWERTY bottom row.
      */
     public static KeyboardSpec build(int mode, int variant, String enterLabel, boolean fhltrEnabled) {
+        return build(mode, variant, enterLabel, fhltrEnabled, true, false);
+    }
+
+    /**
+     * Builds the {@link KeyboardSpec} with layout options:
+     * emoji key visibility, optional number row, FH script toggle, and Enter label.
+     */
+    public static KeyboardSpec build(
+            int mode,
+            int variant,
+            String enterLabel,
+            boolean fhltrEnabled,
+            boolean emojiKeyEnabled,
+            boolean showNumberRow) {
         String resolvedEnter = (enterLabel == null || enterLabel.length() == 0) ? "\u21B5" : enterLabel;
         switch (mode) {
             case MODE_SYMBOLS_1:
-                return buildSymbols1(resolvedEnter);
+                return buildSymbols1(resolvedEnter, emojiKeyEnabled);
             case MODE_SYMBOLS_2:
-                return buildSymbols2(resolvedEnter);
+                return buildSymbols2(resolvedEnter, emojiKeyEnabled);
             case MODE_NUMBER:
                 return buildNumpad(resolvedEnter);
             case MODE_PHONE:
                 return buildPhone(resolvedEnter);
             case MODE_FHLTR:
-                return buildFhltr(resolvedEnter);
+                return buildFhltr(resolvedEnter, emojiKeyEnabled, showNumberRow);
             case MODE_QWERTY:
             default:
-                return buildQwerty(variant, resolvedEnter, fhltrEnabled);
+                return buildQwerty(variant, resolvedEnter, fhltrEnabled, emojiKeyEnabled, showNumberRow);
         }
     }
 
-    private static KeyboardSpec buildQwerty(int variant, String enterLabel, boolean fhltrEnabled) {
+    private static KeyboardSpec buildQwerty(
+            int variant,
+            String enterLabel,
+            boolean fhltrEnabled,
+            boolean emojiKeyEnabled,
+            boolean showNumberRow) {
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 alpha('q', "1", chars("1")),
                 alpha('w', "2", chars("2")),
@@ -267,7 +288,7 @@ public final class KeyboardLayouts {
         KeyRow row4;
         if (variant == VARIANT_EMAIL) {
             row4 = new KeyRow(new KeySpec[]{
-                    mod(KEYCODE_MODE_SYMBOLS, "?123", 1.4f, false),
+                    symbolsKey(1.4f, emojiKeyEnabled),
                     sym('@', null, chars("._-"), 1.0f),
                     space(3.3f),
                     sym('.', null, chars("_-,"), 1.0f),
@@ -276,7 +297,7 @@ public final class KeyboardLayouts {
             }, 0f);
         } else if (variant == VARIANT_URL) {
             row4 = new KeyRow(new KeySpec[]{
-                    mod(KEYCODE_MODE_SYMBOLS, "?123", 1.4f, false),
+                    symbolsKey(1.4f, emojiKeyEnabled),
                     sym('/', null, chars(":?&="), 1.0f),
                     space(3.3f),
                     sym('.', null, chars("-_~"), 1.0f),
@@ -284,26 +305,51 @@ public final class KeyboardLayouts {
                     action(KEYCODE_ENTER, enterLabel, 1.7f),
             }, 0f);
         } else if (fhltrEnabled) {
-            row4 = new KeyRow(new KeySpec[]{
-                    mod(KEYCODE_MODE_SYMBOLS, "?123", 1.3f, false),
-                    mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
-                    emojiKey(1.0f),
-                    sym(',', null, chars(";:"), 0.9f),
-                    space(3.4f),
-                    sym('.', null, chars("?!,'\"-:/"), 0.9f),
-                    action(KEYCODE_ENTER, enterLabel, 1.5f),
-            }, 0f);
+            if (emojiKeyEnabled) {
+                row4 = new KeyRow(new KeySpec[]{
+                        symbolsKey(1.3f, true),
+                        mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
+                        emojiKey(1.0f),
+                        sym(',', null, chars(";:"), 0.9f),
+                        space(3.4f),
+                        sym('.', null, chars("?!,'\"-:/"), 0.9f),
+                        action(KEYCODE_ENTER, enterLabel, 1.5f),
+                }, 0f);
+            } else {
+                row4 = new KeyRow(new KeySpec[]{
+                        symbolsKey(1.3f, false),
+                        mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
+                        sym(',', null, chars(";:"), 0.9f),
+                        space(4.4f),
+                        sym('.', null, chars("?!,'\"-:/"), 0.9f),
+                        action(KEYCODE_ENTER, enterLabel, 1.5f),
+                }, 0f);
+            }
         } else {
-            row4 = new KeyRow(new KeySpec[]{
-                    mod(KEYCODE_MODE_SYMBOLS, "?123", 1.4f, false),
-                    emojiKey(1.1f),
-                    sym(',', null, chars(";:"), 1.0f),
-                    space(3.9f),
-                    sym('.', null, chars("?!,'\"-:/"), 1.0f),
-                    action(KEYCODE_ENTER, enterLabel, 1.6f),
-            }, 0f);
+            if (emojiKeyEnabled) {
+                row4 = new KeyRow(new KeySpec[]{
+                        symbolsKey(1.4f, true),
+                        emojiKey(1.1f),
+                        sym(',', null, chars(";:"), 1.0f),
+                        space(3.9f),
+                        sym('.', null, chars("?!,'\"-:/"), 1.0f),
+                        action(KEYCODE_ENTER, enterLabel, 1.6f),
+                }, 0f);
+            } else {
+                row4 = new KeyRow(new KeySpec[]{
+                        symbolsKey(1.4f, false),
+                        sym(',', null, chars(";:"), 1.0f),
+                        space(5.0f),
+                        sym('.', null, chars("?!,'\"-:/"), 1.0f),
+                        action(KEYCODE_ENTER, enterLabel, 1.6f),
+                }, 0f);
+            }
         }
 
+        if (showNumberRow) {
+            return new KeyboardSpec(MODE_QWERTY, variant,
+                    new KeyRow[]{numberRow(), row1, row2, row3, row4});
+        }
         return new KeyboardSpec(MODE_QWERTY, variant, new KeyRow[]{row1, row2, row3, row4});
     }
 
@@ -313,7 +359,7 @@ public final class KeyboardLayouts {
      * top-right corner; Shift toggles word-initial full vowel glyphs / combining marks and
      * direct NG, and long-press offers alternate forms and top-row digits.
      */
-    private static KeyboardSpec buildFhltr(String enterLabel) {
+    private static KeyboardSpec buildFhltr(String enterLabel, boolean emojiKeyEnabled, boolean showNumberRow) {
         String ngStr = fhltrStr(FhltrGlyphs.C_NG);
 
         KeyRow row1 = new KeyRow(new KeySpec[]{
@@ -358,24 +404,68 @@ public final class KeyboardLayouts {
                 mod(KEYCODE_DELETE, "", 1.5f, true),
         }, 0f);
 
-        KeyRow row4 = new KeyRow(new KeySpec[]{
-                mod(KEYCODE_MODE_SYMBOLS, "?123", 1.3f, false),
-                mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
-                emojiKey(1.0f),
-                new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
-                        new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
-                space(3.4f),
-                new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
-                        new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
-                action(KEYCODE_ENTER, enterLabel, 1.5f),
-        }, 0f);
+        KeyRow row4;
+        if (emojiKeyEnabled) {
+            row4 = new KeyRow(new KeySpec[]{
+                    symbolsKey(1.3f, true),
+                    mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
+                    emojiKey(1.0f),
+                    new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
+                            new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
+                    space(3.4f),
+                    new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
+                            new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
+                    action(KEYCODE_ENTER, enterLabel, 1.5f),
+            }, 0f);
+        } else {
+            row4 = new KeyRow(new KeySpec[]{
+                    symbolsKey(1.3f, false),
+                    mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
+                    new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
+                            new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
+                    space(4.4f),
+                    new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
+                            new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
+                    action(KEYCODE_ENTER, enterLabel, 1.5f),
+            }, 0f);
+        }
 
+        if (showNumberRow) {
+            return new KeyboardSpec(MODE_FHLTR, VARIANT_NORMAL,
+                    new KeyRow[]{numberRow(), row1, row2, row3, row4});
+        }
         return new KeyboardSpec(MODE_FHLTR, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
     }
 
     private static KeySpec emojiKey(float weight) {
         return new KeySpec(KEYCODE_EMOJI, "\u263A", null, null,
                 new String[]{POPUP_LABEL_SETTINGS}, null, weight, TYPE_MODIFIER, false);
+    }
+
+    /** ?123 key; when the dedicated emoji key is hidden, its long-press offers Emoji + Settings. */
+    private static KeySpec symbolsKey(float weight, boolean emojiKeyEnabled) {
+        if (emojiKeyEnabled) {
+            return mod(KEYCODE_MODE_SYMBOLS, "?123", weight, false);
+        }
+        return new KeySpec(KEYCODE_MODE_SYMBOLS, "?123", null, null,
+                new String[]{POPUP_LABEL_EMOJI, POPUP_LABEL_SETTINGS}, null,
+                weight, TYPE_MODIFIER, false);
+    }
+
+    /** Dedicated digit row inserted above the letter rows when the number-row option is on. */
+    private static KeyRow numberRow() {
+        return new KeyRow(new KeySpec[]{
+                sym('1', null, null, 1f),
+                sym('2', null, null, 1f),
+                sym('3', null, null, 1f),
+                sym('4', null, null, 1f),
+                sym('5', null, null, 1f),
+                sym('6', null, null, 1f),
+                sym('7', null, null, 1f),
+                sym('8', null, null, 1f),
+                sym('9', null, null, 1f),
+                sym('0', null, null, 1f),
+        }, 0f);
     }
 
     private static KeySpec fhltrKey(int codePoint, String shiftedLabel, String latinHint, String[] popups) {
@@ -387,7 +477,7 @@ public final class KeyboardLayouts {
         return String.valueOf((char) codePoint);
     }
 
-    private static KeyboardSpec buildSymbols1(String enterLabel) {
+    private static KeyboardSpec buildSymbols1(String enterLabel, boolean emojiKeyEnabled) {
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 sym('1', null, chars("\u00B9\u00BD\u2153\u00BC"), 1f),
                 sym('2', null, chars("\u00B2\u2154"), 1f),
@@ -426,19 +516,30 @@ public final class KeyboardLayouts {
                 mod(KEYCODE_DELETE, "", 1.5f, true),
         }, 0f);
 
-        KeyRow row4 = new KeyRow(new KeySpec[]{
-                mod(KEYCODE_MODE_ALPHA, "ABC", 1.4f, false),
-                emojiKey(1.1f),
-                sym(',', null, null, 1.0f),
-                space(3.9f),
-                sym('.', null, chars("\u2026"), 1.0f),
-                action(KEYCODE_ENTER, enterLabel, 1.6f),
-        }, 0f);
+        KeyRow row4;
+        if (emojiKeyEnabled) {
+            row4 = new KeyRow(new KeySpec[]{
+                    mod(KEYCODE_MODE_ALPHA, "ABC", 1.4f, false),
+                    emojiKey(1.1f),
+                    sym(',', null, null, 1.0f),
+                    space(3.9f),
+                    sym('.', null, chars("\u2026"), 1.0f),
+                    action(KEYCODE_ENTER, enterLabel, 1.6f),
+            }, 0f);
+        } else {
+            row4 = new KeyRow(new KeySpec[]{
+                    mod(KEYCODE_MODE_ALPHA, "ABC", 1.4f, false),
+                    sym(',', null, null, 1.0f),
+                    space(5.0f),
+                    sym('.', null, chars("\u2026"), 1.0f),
+                    action(KEYCODE_ENTER, enterLabel, 1.6f),
+            }, 0f);
+        }
 
         return new KeyboardSpec(MODE_SYMBOLS_1, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
     }
 
-    private static KeyboardSpec buildSymbols2(String enterLabel) {
+    private static KeyboardSpec buildSymbols2(String enterLabel, boolean emojiKeyEnabled) {
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 sym('~', null, null, 1f),
                 sym('`', null, null, 1f),
@@ -467,7 +568,7 @@ public final class KeyboardLayouts {
         }, 0f);
 
         KeyRow row3 = new KeyRow(new KeySpec[]{
-                mod(KEYCODE_MODE_SYMBOLS, "?123", 1.5f, false),
+                symbolsKey(1.5f, emojiKeyEnabled),
                 sym('=', null, chars("\u2260\u2248"), 1f),
                 sym('{', null, null, 1f),
                 sym('}', null, null, 1f),

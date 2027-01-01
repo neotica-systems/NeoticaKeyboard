@@ -79,6 +79,7 @@ public final class NeoticaKeyboardView extends View {
 
     private int shiftState = ShiftStateController.SHIFT_OFF;
     private boolean keyPreviewEnabled = true;
+    private boolean longPressSymbolsEnabled = true;
 
     private int activePointerId = -1;
     private KeyBounds pressedKey = null;
@@ -135,6 +136,27 @@ public final class NeoticaKeyboardView extends View {
         }
     }
 
+    /**
+     * Controls long-press alternate popups on character keys (letters, digits, punctuation,
+     * currency, FH-LTR alternates). Modifier/action popups such as Emoji/Settings and
+     * backspace hold-repeat remain available regardless of this setting.
+     */
+    public void setLongPressSymbolsEnabled(boolean enabled) {
+        this.longPressSymbolsEnabled = enabled;
+        if (!enabled) {
+            handler.removeMessages(MSG_LONG_PRESS);
+            if (pressedKey != null && pressedKey.spec.type == KeyboardLayouts.TYPE_CHAR
+                    && popupWindow.isShowingAlternates()) {
+                popupWindow.dismiss();
+            }
+        }
+        invalidate();
+    }
+
+    public boolean isLongPressSymbolsEnabled() {
+        return longPressSymbolsEnabled;
+    }
+
     public void setShiftState(int shiftState) {
         if (this.shiftState != shiftState) {
             this.shiftState = shiftState;
@@ -160,6 +182,10 @@ public final class NeoticaKeyboardView extends View {
         int rowHeightDp = landscape ? 38 : 50;
         int verticalPadDp = landscape ? 8 : 12;
         int rows = keyboardSpec != null ? keyboardSpec.rows.length : 4;
+        if (rows > 4) {
+            // Five-row layouts (number row on): keep a modest footprint on 320x480 devices.
+            rowHeightDp = landscape ? 33 : 43;
+        }
         return Math.round((rows * rowHeightDp + verticalPadDp) * density);
     }
 
@@ -372,12 +398,22 @@ public final class NeoticaKeyboardView extends View {
             float x = rect.right - 3f * density;
             float y = rect.top - fm.ascent + 1.5f * density;
             canvas.drawText(spec.hint, x, y, hintPaint);
-        } else if (spec.hasPopups()
-                && (spec.type == KeyboardLayouts.TYPE_CHAR || spec.code == KeyboardLayouts.KEYCODE_EMOJI)) {
+        } else if (shouldShowPopupDot(spec)) {
             hintPaint.setColor(theme.textHint);
             float dotR = Math.max(1f, 1.15f * density);
             canvas.drawCircle(rect.right - 4.5f * density, rect.top + 4.5f * density, dotR, hintPaint);
         }
+    }
+
+    private boolean shouldShowPopupDot(KeySpec spec) {
+        if (!spec.hasPopups()) {
+            return false;
+        }
+        if (spec.type == KeyboardLayouts.TYPE_CHAR) {
+            return longPressSymbolsEnabled;
+        }
+        return spec.code == KeyboardLayouts.KEYCODE_EMOJI
+                || spec.code == KeyboardLayouts.KEYCODE_MODE_SYMBOLS;
     }
 
     private void drawShiftIcon(Canvas canvas, RectF rect, boolean shifted, boolean capsLock) {
@@ -614,13 +650,18 @@ public final class NeoticaKeyboardView extends View {
             KeyBounds origin = pressedKey;
             String chosen = popupWindow.getSelectedAlternate();
             clearPressedState();
-            if (origin != null
-                    && origin.spec.code == KeyboardLayouts.KEYCODE_EMOJI
-                    && KeyboardLayouts.POPUP_LABEL_SETTINGS.equals(chosen)) {
-                if (listener != null) {
+            if (origin != null && chosen != null && listener != null) {
+                boolean isEmojiKey = origin.spec.code == KeyboardLayouts.KEYCODE_EMOJI;
+                boolean isSymbolsKey = origin.spec.code == KeyboardLayouts.KEYCODE_MODE_SYMBOLS;
+                if (KeyboardLayouts.POPUP_LABEL_SETTINGS.equals(chosen)
+                        && (isEmojiKey || isSymbolsKey)) {
                     listener.onKey(KeyboardLayouts.KEYCODE_OPEN_SETTINGS, null);
+                    return;
                 }
-                return;
+                if (KeyboardLayouts.POPUP_LABEL_EMOJI.equals(chosen) && isSymbolsKey) {
+                    listener.onKey(KeyboardLayouts.KEYCODE_EMOJI, null);
+                    return;
+                }
             }
             if (chosen != null && chosen.length() > 0 && listener != null) {
                 listener.onText(chosen);
@@ -663,7 +704,8 @@ public final class NeoticaKeyboardView extends View {
 
         if (kb.spec.repeatable) {
             handler.sendEmptyMessageDelayed(MSG_REPEAT_DELETE, REPEAT_INITIAL_DELAY_MS);
-        } else if (kb.spec.hasPopups()) {
+        } else if (kb.spec.hasPopups()
+                && (kb.spec.type != KeyboardLayouts.TYPE_CHAR || longPressSymbolsEnabled)) {
             handler.sendEmptyMessageDelayed(MSG_LONG_PRESS, LONG_PRESS_TIMEOUT_MS);
         }
         invalidate();
@@ -671,6 +713,9 @@ public final class NeoticaKeyboardView extends View {
 
     private void handleLongPress() {
         if (pressedKey == null || !pressedKey.spec.hasPopups()) {
+            return;
+        }
+        if (pressedKey.spec.type == KeyboardLayouts.TYPE_CHAR && !longPressSymbolsEnabled) {
             return;
         }
         boolean shifted = (shiftState == ShiftStateController.SHIFT_ON

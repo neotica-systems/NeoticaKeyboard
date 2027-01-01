@@ -14,6 +14,7 @@ import id.neotica.keyboard.layout.KeyboardLayouts.KeyboardSpec;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class KeyboardLayoutsTest {
@@ -133,6 +134,75 @@ public class KeyboardLayoutsTest {
             assertTrue("Expected long-press popups on emoji key", emoji.hasPopups());
             assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, emoji.popups[0]);
         }
+    }
+
+    @Test
+    public void numberRowInsertedOnlyWhenRequestedForLetterLayouts() {
+        KeyboardSpec qwertyFour = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                false, true, false);
+        assertEquals(4, qwertyFour.rows.length);
+
+        KeyboardSpec qwertyFive = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                false, true, true);
+        assertEquals(5, qwertyFive.rows.length);
+        assertEquals(10, qwertyFive.rows[0].keys.length);
+        String digits = "1234567890";
+        for (int i = 0; i < 10; i++) {
+            assertEquals(String.valueOf(digits.charAt(i)), qwertyFive.rows[0].keys[i].label);
+            assertEquals(digits.charAt(i), qwertyFive.rows[0].keys[i].code);
+        }
+
+        KeyboardSpec fhltrFive = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                true, true, true);
+        assertEquals(5, fhltrFive.rows.length);
+        assertEquals("1", fhltrFive.rows[0].keys[0].label);
+        assertEquals("0", fhltrFive.rows[0].keys[9].label);
+
+        // Symbols pages and numpad/phone are unaffected.
+        KeyboardSpec symbols = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_SYMBOLS_1, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                true, true, true);
+        assertEquals(4, symbols.rows.length);
+    }
+
+    @Test
+    public void hidingEmojiKeyMovesEmojiAndSettingsToSymbolsLongPress() {
+        KeyboardSpec qwerty = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                true, false, false);
+        assertNull(findByCode(qwerty, KeyboardLayouts.KEYCODE_EMOJI));
+        KeySpec symbols = findByCode(qwerty, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertNotNull(symbols);
+        assertTrue(symbols.hasPopups());
+        assertEquals(2, symbols.popups.length);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EMOJI, symbols.popups[0]);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, symbols.popups[1]);
+
+        KeyboardSpec fhltr = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                true, false, false);
+        assertNull(findByCode(fhltr, KeyboardLayouts.KEYCODE_EMOJI));
+        KeySpec fhltrSymbols = findByCode(fhltr, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertNotNull(fhltrSymbols);
+        assertTrue(fhltrSymbols.hasPopups());
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EMOJI, fhltrSymbols.popups[0]);
+
+        KeyboardSpec symbolsPage = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_SYMBOLS_1, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                true, false, false);
+        assertNull(findByCode(symbolsPage, KeyboardLayouts.KEYCODE_EMOJI));
+
+        // With the dedicated emoji key enabled, ?123 keeps its normal tap-only behaviour.
+        KeyboardSpec withEmoji = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                true, true, false);
+        assertNotNull(findByCode(withEmoji, KeyboardLayouts.KEYCODE_EMOJI));
+        KeySpec plainSymbols = findByCode(withEmoji, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertNotNull(plainSymbols);
+        assertTrue(!plainSymbols.hasPopups());
     }
 
     private static KeySpec findByCode(KeyboardSpec spec, int code) {
