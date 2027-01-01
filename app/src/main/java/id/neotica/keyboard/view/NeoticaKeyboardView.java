@@ -60,6 +60,7 @@ public final class NeoticaKeyboardView extends View {
 
     private final float density;
     private final KeyPopupWindow popupWindow;
+    private final FhltrGlyphRenderer fhltrRenderer;
 
     private final Paint bgPaint = new Paint();
     private final Paint dividerPaint = new Paint();
@@ -103,6 +104,7 @@ public final class NeoticaKeyboardView extends View {
         super(context);
         this.density = context.getResources().getDisplayMetrics().density;
         this.popupWindow = new KeyPopupWindow(context);
+        this.fhltrRenderer = new FhltrGlyphRenderer(density);
         this.keyboardSpec = KeyboardLayouts.build(
                 KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5");
 
@@ -323,6 +325,12 @@ public final class NeoticaKeyboardView extends View {
             return;
         }
 
+        if (FhltrGlyphRenderer.isFhltrLabel(label)) {
+            int color = useAccentFill ? theme.accentText : theme.textPrimary;
+            fhltrRenderer.drawLabel(canvas, rect, label, color, theme.textHint);
+            return;
+        }
+
         if (useAccentFill) {
             labelPaint.setColor(theme.accentText);
             labelPaint.setTypeface(Typeface.DEFAULT_BOLD);
@@ -483,7 +491,10 @@ public final class NeoticaKeyboardView extends View {
         hintPaint.setTextSize(Math.min(rect.height() * 0.24f, 10.5f * density));
         Paint.FontMetrics fm = hintPaint.getFontMetrics();
         float baseline = rect.centerY() - (fm.ascent + fm.descent) / 2f;
-        canvas.drawText("Neotica", rect.centerX(), baseline, hintPaint);
+        String label = (keyboardSpec != null && keyboardSpec.mode == KeyboardLayouts.MODE_FHLTR)
+                ? "FH-LTR"
+                : "Neotica";
+        canvas.drawText(label, rect.centerX(), baseline, hintPaint);
         hintPaint.setTextAlign(Paint.Align.RIGHT);
     }
 

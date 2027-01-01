@@ -18,6 +18,7 @@ public final class KeyboardLayouts {
     public static final int MODE_SYMBOLS_2 = 2;
     public static final int MODE_NUMBER = 3;
     public static final int MODE_PHONE = 4;
+    public static final int MODE_FHLTR = 5;
 
     // Bottom-row variants for QWERTY
     public static final int VARIANT_NORMAL = 0;
@@ -33,6 +34,7 @@ public final class KeyboardLayouts {
     public static final int KEYCODE_MODE_SYMBOLS_2 = -11;
     public static final int KEYCODE_EMOJI = -12;
     public static final int KEYCODE_COMMIT_STRING = -13;
+    public static final int KEYCODE_SWITCH_SCRIPT = -14;
     public static final int KEYCODE_SPACE = 32;
 
     // Key visual types
@@ -194,6 +196,14 @@ public final class KeyboardLayouts {
 
     /** Builds the {@link KeyboardSpec} for the given mode, variant, and Enter label. */
     public static KeyboardSpec build(int mode, int variant, String enterLabel) {
+        return build(mode, variant, enterLabel, false);
+    }
+
+    /**
+     * Builds the {@link KeyboardSpec} for the given mode, variant, Enter label, and optional
+     * FH-LTR script toggle key on the QWERTY bottom row.
+     */
+    public static KeyboardSpec build(int mode, int variant, String enterLabel, boolean fhltrEnabled) {
         String resolvedEnter = (enterLabel == null || enterLabel.length() == 0) ? "\u21B5" : enterLabel;
         switch (mode) {
             case MODE_SYMBOLS_1:
@@ -204,13 +214,15 @@ public final class KeyboardLayouts {
                 return buildNumpad(resolvedEnter);
             case MODE_PHONE:
                 return buildPhone(resolvedEnter);
+            case MODE_FHLTR:
+                return buildFhltr(resolvedEnter);
             case MODE_QWERTY:
             default:
-                return buildQwerty(variant, resolvedEnter);
+                return buildQwerty(variant, resolvedEnter, fhltrEnabled);
         }
     }
 
-    private static KeyboardSpec buildQwerty(int variant, String enterLabel) {
+    private static KeyboardSpec buildQwerty(int variant, String enterLabel, boolean fhltrEnabled) {
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 alpha('q', "1", chars("1")),
                 alpha('w', "2", chars("2")),
@@ -267,6 +279,16 @@ public final class KeyboardLayouts {
                     strKey(".com", new String[]{".net", ".org", ".id", ".io", ".dev"}, 1.6f),
                     action(KEYCODE_ENTER, enterLabel, 1.7f),
             }, 0f);
+        } else if (fhltrEnabled) {
+            row4 = new KeyRow(new KeySpec[]{
+                    mod(KEYCODE_MODE_SYMBOLS, "?123", 1.3f, false),
+                    mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
+                    mod(KEYCODE_EMOJI, "\u263A", 1.0f, false),
+                    sym(',', null, chars(";:"), 0.9f),
+                    space(3.4f),
+                    sym('.', null, chars("?!,'\"-:/"), 0.9f),
+                    action(KEYCODE_ENTER, enterLabel, 1.5f),
+            }, 0f);
         } else {
             row4 = new KeyRow(new KeySpec[]{
                     mod(KEYCODE_MODE_SYMBOLS, "?123", 1.4f, false),
@@ -279,6 +301,87 @@ public final class KeyboardLayouts {
         }
 
         return new KeyboardSpec(MODE_QWERTY, variant, new KeyRow[]{row1, row2, row3, row4});
+    }
+
+    /**
+     * QWERTY-mapped FH-LTR 2016 abugida layout.
+     * Each key renders its canonical FH-LTR vector glyph with a Latin sub-hint in the
+     * top-right corner; Shift toggles standalone vowels / direct NG, and long-press offers
+     * alternate forms and top-row digits.
+     */
+    private static KeyboardSpec buildFhltr(String enterLabel) {
+        String sCarrierA = fhltrSeq(FhltrGlyphs.S_CARRIER, FhltrGlyphs.V_A);
+        String sCarrierI = fhltrSeq(FhltrGlyphs.S_CARRIER, FhltrGlyphs.V_I);
+        String ngStr = fhltrStr(FhltrGlyphs.C_NG);
+
+        KeyRow row1 = new KeyRow(new KeySpec[]{
+                fhltrKey(FhltrGlyphs.C_Q, null, "q", new String[]{"1"}),
+                fhltrKey(FhltrGlyphs.C_W, null, "w", new String[]{"2"}),
+                fhltrKey(FhltrGlyphs.V_E, fhltrStr(FhltrGlyphs.S_E_FULL), "e",
+                        new String[]{fhltrStr(FhltrGlyphs.V_E), fhltrStr(FhltrGlyphs.S_E_FULL), "3"}),
+                fhltrKey(FhltrGlyphs.C_R, null, "r", new String[]{"4"}),
+                fhltrKey(FhltrGlyphs.C_T, null, "t", new String[]{"5"}),
+                fhltrKey(FhltrGlyphs.C_Y, null, "y", new String[]{"6"}),
+                fhltrKey(FhltrGlyphs.V_U, fhltrStr(FhltrGlyphs.S_U_INIT), "u",
+                        new String[]{fhltrStr(FhltrGlyphs.V_U), fhltrStr(FhltrGlyphs.S_U_INIT), "7"}),
+                fhltrKey(FhltrGlyphs.V_I, sCarrierI, "i",
+                        new String[]{fhltrStr(FhltrGlyphs.V_I), sCarrierI, "8"}),
+                fhltrKey(FhltrGlyphs.V_O, fhltrStr(FhltrGlyphs.S_CARRIER), "o",
+                        new String[]{fhltrStr(FhltrGlyphs.V_O), fhltrStr(FhltrGlyphs.S_CARRIER), "9"}),
+                fhltrKey(FhltrGlyphs.C_P, null, "p", new String[]{"0"}),
+        }, 0f);
+
+        KeyRow row2 = new KeyRow(new KeySpec[]{
+                fhltrKey(FhltrGlyphs.V_A, sCarrierA, "a",
+                        new String[]{fhltrStr(FhltrGlyphs.V_A), sCarrierA}),
+                fhltrKey(FhltrGlyphs.C_S, null, "s", null),
+                fhltrKey(FhltrGlyphs.C_D, null, "d", null),
+                fhltrKey(FhltrGlyphs.C_F, null, "f", null),
+                fhltrKey(FhltrGlyphs.C_G, ngStr, "g", new String[]{ngStr}),
+                fhltrKey(FhltrGlyphs.C_H, null, "h", null),
+                fhltrKey(FhltrGlyphs.C_J, null, "j", null),
+                fhltrKey(FhltrGlyphs.C_K, null, "k", null),
+                fhltrKey(FhltrGlyphs.C_L, null, "l", null),
+        }, 0.5f);
+
+        KeyRow row3 = new KeyRow(new KeySpec[]{
+                mod(KEYCODE_SHIFT, "", 1.5f, false),
+                fhltrKey(FhltrGlyphs.C_Z, null, "z", null),
+                fhltrKey(FhltrGlyphs.C_X, null, "x", null),
+                fhltrKey(FhltrGlyphs.C_C, null, "c", null),
+                fhltrKey(FhltrGlyphs.C_V, null, "v", null),
+                fhltrKey(FhltrGlyphs.C_B, null, "b", null),
+                fhltrKey(FhltrGlyphs.C_N, ngStr, "n", new String[]{ngStr}),
+                fhltrKey(FhltrGlyphs.C_M, null, "m", null),
+                mod(KEYCODE_DELETE, "", 1.5f, true),
+        }, 0f);
+
+        KeyRow row4 = new KeyRow(new KeySpec[]{
+                mod(KEYCODE_MODE_SYMBOLS, "?123", 1.3f, false),
+                mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
+                mod(KEYCODE_EMOJI, "\u263A", 1.0f, false),
+                new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
+                        new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
+                space(3.4f),
+                new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
+                        new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
+                action(KEYCODE_ENTER, enterLabel, 1.5f),
+        }, 0f);
+
+        return new KeyboardSpec(MODE_FHLTR, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
+    }
+
+    private static KeySpec fhltrKey(int codePoint, String shiftedLabel, String latinHint, String[] popups) {
+        return new KeySpec(codePoint, fhltrStr(codePoint), shiftedLabel, latinHint, popups,
+                null, 1.0f, TYPE_CHAR, false);
+    }
+
+    private static String fhltrStr(int codePoint) {
+        return String.valueOf((char) codePoint);
+    }
+
+    private static String fhltrSeq(int first, int second) {
+        return new String(new char[]{(char) first, (char) second});
     }
 
     private static KeyboardSpec buildSymbols1(String enterLabel) {

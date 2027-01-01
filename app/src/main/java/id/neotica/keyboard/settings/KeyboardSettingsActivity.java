@@ -30,6 +30,7 @@ public final class KeyboardSettingsActivity extends Activity {
     private CheckBox keyPreviewBox;
     private CheckBox autoCapBox;
     private CheckBox soundBox;
+    private CheckBox fhltrBox;
     private float density;
 
     @Override
@@ -137,6 +138,19 @@ public final class KeyboardSettingsActivity extends Activity {
                     }
                 });
 
+        // FH-LTR 2016 script toggle
+        fhltrBox = addToggleRow(
+                root,
+                getString(R.string.pref_fhltr_title),
+                getString(R.string.pref_fhltr_summary),
+                prefs.isFhltrEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setFhltrEnabled(checked);
+                    }
+                });
+
         // Check for updates via HoloMarket External Intent API
         LinearLayout updateCard = createCardRow();
         LinearLayout updateTextCol = createTextColumn();
@@ -178,7 +192,15 @@ public final class KeyboardSettingsActivity extends Activity {
         testInput.setHint(R.string.settings_test_hint);
         testInput.setHintTextColor(getResources().getColor(R.color.neotica_text_hint));
         testInput.setTextColor(getResources().getColor(R.color.neotica_text_primary));
-        testInput.setTextSize(14f);
+        testInput.setTextSize(16f);
+        try {
+            Typeface fhltrFace = Typeface.createFromAsset(getAssets(), "fonts/FHLTR-Regular.ttf");
+            if (fhltrFace != null) {
+                testInput.setTypeface(fhltrFace);
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to default system typeface if asset loading fails
+        }
         testInput.setInputType(
                 InputType.TYPE_CLASS_TEXT
                         | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -205,6 +227,7 @@ public final class KeyboardSettingsActivity extends Activity {
             keyPreviewBox.setChecked(prefs.isKeyPreviewEnabled());
             autoCapBox.setChecked(prefs.isAutoCapEnabled());
             soundBox.setChecked(prefs.isSoundOnKeypressEnabled());
+            fhltrBox.setChecked(prefs.isFhltrEnabled());
         }
     }
 

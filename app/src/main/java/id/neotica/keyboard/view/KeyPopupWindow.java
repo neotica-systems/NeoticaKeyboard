@@ -174,6 +174,7 @@ public final class KeyPopupWindow {
 
     private static final class PopupContentView extends View {
         private final float density;
+        private final FhltrGlyphRenderer fhltrRenderer;
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint selPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -192,6 +193,7 @@ public final class KeyPopupWindow {
         PopupContentView(Context context, float density) {
             super(context);
             this.density = density;
+            this.fhltrRenderer = new FhltrGlyphRenderer(density);
             borderPaint.setStyle(Paint.Style.STROKE);
             borderPaint.setStrokeWidth(Math.max(1f, density));
             textPaint.setTextAlign(Paint.Align.CENTER);
@@ -251,24 +253,32 @@ public final class KeyPopupWindow {
             canvas.drawRoundRect(bgRect, radius, radius, borderPaint);
 
             if (!multiMode) {
-                textPaint.setTextSize(singleLabel.length() > 2 ? 15f * density : 22f * density);
-                Paint.FontMetrics fm = textPaint.getFontMetrics();
-                float baseline = (h - fm.ascent - fm.descent) / 2f;
-                canvas.drawText(singleLabel, w / 2f, baseline, textPaint);
+                if (FhltrGlyphRenderer.isFhltrLabel(singleLabel)) {
+                    fhltrRenderer.drawLabel(canvas, bgRect, singleLabel, theme.textPrimary, theme.textHint);
+                } else {
+                    textPaint.setTextSize(singleLabel.length() > 2 ? 15f * density : 22f * density);
+                    Paint.FontMetrics fm = textPaint.getFontMetrics();
+                    float baseline = (h - fm.ascent - fm.descent) / 2f;
+                    canvas.drawText(singleLabel, w / 2f, baseline, textPaint);
+                }
             } else if (items != null) {
                 float cellRadius = 4f * density;
                 for (int i = 0; i < items.length; i++) {
                     float left = pad + i * cellW;
                     float right = left + cellW;
+                    cellRect.set(left + density, pad, right - density, h - pad);
                     if (i == selectedIndex) {
-                        cellRect.set(left + density, pad, right - density, h - pad);
                         canvas.drawRoundRect(cellRect, cellRadius, cellRadius, selPaint);
                     }
                     String item = items[i];
-                    textPaint.setTextSize(item.length() > 1 ? 13f * density : 17f * density);
-                    Paint.FontMetrics fm = textPaint.getFontMetrics();
-                    float baseline = (h - fm.ascent - fm.descent) / 2f;
-                    canvas.drawText(item, (left + right) / 2f, baseline, textPaint);
+                    if (FhltrGlyphRenderer.isFhltrLabel(item)) {
+                        fhltrRenderer.drawLabel(canvas, cellRect, item, theme.textPrimary, theme.textHint);
+                    } else {
+                        textPaint.setTextSize(item.length() > 1 ? 13f * density : 17f * density);
+                        Paint.FontMetrics fm = textPaint.getFontMetrics();
+                        float baseline = (h - fm.ascent - fm.descent) / 2f;
+                        canvas.drawText(item, (left + right) / 2f, baseline, textPaint);
+                    }
                 }
             }
         }
