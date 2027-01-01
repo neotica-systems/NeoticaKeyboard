@@ -20,9 +20,7 @@
     <string name="pref_sound_summary">Play subtle click feedback when typing</string>
 
     <string name="pref_vibrate_title">Vibrate on keypress</string>
-    <string name="pref_vibrate_summary">Vibrate briefly whenever a key is pressed</string>
-    <string name="pref_vibrate_duration_title">Vibration duration</string>
-    <string name="pref_vibrate_duration_value">%1$d ms</string>
+    <string name="pref_vibrate_summary">Use the system keyboard-tap haptic feedback when a key is pressed</string>
 
     <string name="pref_fhltr_title">Show FH button on keyboard</string>
     <string name="pref_fhltr_summary">Display the FH / EN key to switch to FH-LTR 2016 script</string>

@@ -10,7 +10,6 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -34,8 +33,6 @@ public final class KeyboardSettingsActivity extends Activity {
     private CheckBox autoCapBox;
     private CheckBox soundBox;
     private CheckBox vibrateBox;
-    private SeekBar vibrateSeekBar;
-    private TextView vibrateValueView;
     private CheckBox fhltrBox;
     private CheckBox launcherIconBox;
     private CheckBox numberRowBox;
@@ -228,42 +225,8 @@ public final class KeyboardSettingsActivity extends Activity {
                     @Override
                     public void onChanged(boolean checked) {
                         prefs.setVibrateOnKeypressEnabled(checked);
-                        vibrateSeekBar.setEnabled(checked);
                     }
                 });
-        LinearLayout vibrateRow = createCardRow();
-        LinearLayout vibrateTextCol = createTextColumn();
-        vibrateTextCol.addView(createRowTitle(getString(R.string.pref_vibrate_duration_title)));
-        vibrateValueView = createRowSummary(getString(
-                R.string.pref_vibrate_duration_value, prefs.getVibrateDurationMs()));
-        vibrateTextCol.addView(vibrateValueView);
-        vibrateRow.addView(vibrateTextCol);
-        vibrateSeekBar = new SeekBar(this);
-        vibrateSeekBar.setMax(KeyboardPrefs.MAX_VIBRATE_MS - KeyboardPrefs.MIN_VIBRATE_MS);
-        vibrateSeekBar.setProgress(
-                prefs.getVibrateDurationMs() - KeyboardPrefs.MIN_VIBRATE_MS);
-        vibrateSeekBar.setEnabled(prefs.isVibrateOnKeypressEnabled());
-        vibrateSeekBar.setFocusable(false);
-        vibrateSeekBar.setMinimumWidth(dp(110));
-        vibrateSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                int duration = KeyboardPrefs.MIN_VIBRATE_MS + progress;
-                prefs.setVibrateDurationMs(duration);
-                vibrateValueView.setText(getString(
-                        R.string.pref_vibrate_duration_value,
-                        prefs.getVibrateDurationMs()));
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-        vibrateRow.addView(vibrateSeekBar, new LinearLayout.LayoutParams(
-                dp(120), LinearLayout.LayoutParams.WRAP_CONTENT));
-        root.addView(vibrateRow, cardLayoutParams());
 
         // Shortcuts section
         addSectionHeader(root, getString(R.string.settings_section_shortcuts));
@@ -394,11 +357,6 @@ public final class KeyboardSettingsActivity extends Activity {
             numberRowPasswordsBox.setChecked(prefs.isNumberRowForPasswordsEnabled());
             emojiKeyBox.setChecked(prefs.isEmojiKeyEnabled());
             vibrateBox.setChecked(prefs.isVibrateOnKeypressEnabled());
-            vibrateSeekBar.setEnabled(prefs.isVibrateOnKeypressEnabled());
-            vibrateSeekBar.setProgress(
-                    prefs.getVibrateDurationMs() - KeyboardPrefs.MIN_VIBRATE_MS);
-            vibrateValueView.setText(getString(
-                    R.string.pref_vibrate_duration_value, prefs.getVibrateDurationMs()));
             doubleSpaceBox.setChecked(prefs.isDoubleSpacePeriodEnabled());
             autoSpaceBox.setChecked(prefs.isAutoSpacePunctuationEnabled());
             longPressSymbolsBox.setChecked(prefs.isTouchAndHoldSymbolsEnabled());

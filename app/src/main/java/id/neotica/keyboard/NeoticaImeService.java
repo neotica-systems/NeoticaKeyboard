@@ -6,8 +6,8 @@ import android.content.res.Configuration;
 import android.inputmethodservice.InputMethodService;
 import android.media.AudioManager;
 import android.os.SystemClock;
-import android.os.Vibrator;
 import android.text.InputType;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -45,7 +45,6 @@ public final class NeoticaImeService extends InputMethodService
 
     private KeyboardPrefs prefs;
     private AudioManager audioManager;
-    private Vibrator vibrator;
     private final ShiftStateController shiftController = new ShiftStateController();
 
     private FrameLayout rootContainer;
@@ -63,7 +62,6 @@ public final class NeoticaImeService extends InputMethodService
     private boolean autoCapEnabled = true;
     private boolean soundEnabled = false;
     private boolean vibrateEnabled = true;
-    private int vibrateDurationMs = KeyboardPrefs.DEFAULT_VIBRATE_MS;
     private boolean fhltrEnabled = true;
     private boolean emojiKeyEnabled = true;
     private boolean numberRowEnabled = false;
@@ -81,11 +79,6 @@ public final class NeoticaImeService extends InputMethodService
             audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         } catch (RuntimeException ignored) {
             audioManager = null;
-        }
-        try {
-            vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        } catch (RuntimeException ignored) {
-            vibrator = null;
         }
     }
 
@@ -210,7 +203,6 @@ public final class NeoticaImeService extends InputMethodService
         autoCapEnabled = prefs.isAutoCapEnabled();
         soundEnabled = prefs.isSoundOnKeypressEnabled();
         vibrateEnabled = prefs.isVibrateOnKeypressEnabled();
-        vibrateDurationMs = prefs.getVibrateDurationMs();
         fhltrEnabled = prefs.isFhltrEnabled();
         emojiKeyEnabled = prefs.isEmojiKeyEnabled();
         numberRowEnabled = prefs.isNumberRowEnabled();
@@ -332,17 +324,23 @@ public final class NeoticaImeService extends InputMethodService
     @Override
     public void onPressFeedback(int primaryCode) {
         playClickSound(primaryCode);
-        vibrateOnPress();
+        playKeyboardTapHaptic();
     }
 
-    private void vibrateOnPress() {
-        if (!vibrateEnabled || vibrator == null) {
+    /**
+     * Uses the platform's tuned keyboard-tap haptic feedback (the same
+     * {@link HapticFeedbackConstants#KEYBOARD_TAP} effect used by AOSP keyboards). This respects the
+     * device's touch vibration setting and produces the subtle modern haptic feel on Pixel devices
+     * instead of a raw full-amplitude motor buzz.
+     */
+    private void playKeyboardTapHaptic() {
+        if (!vibrateEnabled || keyboardView == null) {
             return;
         }
         try {
-            vibrator.vibrate(vibrateDurationMs);
+            keyboardView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         } catch (RuntimeException ignored) {
-            // Defensively ignore missing/failing vibrator hardware
+            // Defensively ignore haptic service failures
         }
     }
 

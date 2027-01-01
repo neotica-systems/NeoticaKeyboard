@@ -23,7 +23,6 @@ public final class KeyboardPrefs {
     public static final String KEY_AUTO_CAP = "auto_capitalization";
     public static final String KEY_SOUND_ON_KEYPRESS = "sound_on_keypress";
     public static final String KEY_VIBRATE_ON_KEYPRESS = "vibrate_on_keypress";
-    public static final String KEY_VIBRATE_DURATION_MS = "vibrate_duration_ms";
     public static final String KEY_FHLTR_ENABLED = "fhltr_enabled";
     public static final String KEY_SHOW_LAUNCHER_ICON = "show_launcher_icon";
     public static final String KEY_RECENT_EMOJIS = "recent_emojis";
@@ -35,10 +34,6 @@ public final class KeyboardPrefs {
     public static final String KEY_AUTO_SPACE_PUNCTUATION = "auto_space_punctuation";
     public static final String KEY_LONG_PRESS_SYMBOLS = "long_press_symbols";
     public static final String KEY_AUTO_SWITCH_APOSTROPHE = "auto_switch_apostrophe";
-
-    public static final int MIN_VIBRATE_MS = 10;
-    public static final int MAX_VIBRATE_MS = 60;
-    public static final int DEFAULT_VIBRATE_MS = 20;
 
     public static final int MAX_RECENT_EMOJIS = 32;
 
@@ -92,24 +87,6 @@ public final class KeyboardPrefs {
 
     public void setVibrateOnKeypressEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_VIBRATE_ON_KEYPRESS, enabled).commit();
-    }
-
-    public int getVibrateDurationMs() {
-        return clampVibrateDuration(prefs.getInt(KEY_VIBRATE_DURATION_MS, DEFAULT_VIBRATE_MS));
-    }
-
-    public void setVibrateDurationMs(int durationMs) {
-        prefs.edit().putInt(KEY_VIBRATE_DURATION_MS, clampVibrateDuration(durationMs)).commit();
-    }
-
-    public static int clampVibrateDuration(int durationMs) {
-        if (durationMs < MIN_VIBRATE_MS) {
-            return MIN_VIBRATE_MS;
-        }
-        if (durationMs > MAX_VIBRATE_MS) {
-            return MAX_VIBRATE_MS;
-        }
-        return durationMs;
     }
 
     public boolean isNumberRowEnabled() {
