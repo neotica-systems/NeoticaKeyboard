@@ -1,7 +1,13 @@
 package id.neotica.keyboard.view;
 
+import android.content.Context;
+import android.os.Build;
+
+import id.neotica.keyboard.compat.DynamicColorCompat;
+
 /**
- * Immutable color palette for Neotica Keyboard (Neotica Indigo default + optional Light theme).
+ * Immutable color palette for Neotica Keyboard (Neotica Indigo default, optional Light theme,
+ * and dynamic Material You colors on supported Android 12+ devices).
  */
 public final class KeyboardTheme {
 
@@ -124,5 +130,40 @@ public final class KeyboardTheme {
 
     public static KeyboardTheme forLight(boolean light) {
         return light ? LIGHT : INDIGO;
+    }
+
+    /**
+     * Returns true only on Android 12+ (API 31+) devices that expose the system Material You
+     * tonal color resources. Unsupported versions/OEMs must hide/disable the Material You option.
+     */
+    public static boolean isDynamicSupported(Context context) {
+        return dynamic(context) != null;
+    }
+
+    /**
+     * Builds a dynamic Material You theme from {@code android:color/system_*} resources, matching
+     * the current system light/dark configuration. Returns {@code null} on unsupported versions
+     * (API < 31) or when any required system color resource is unavailable, so callers can fall
+     * back safely.
+     */
+    public static KeyboardTheme dynamic(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < 31) {
+            return null;
+        }
+        // Isolate API 31+ / API 8+ field references (Configuration.uiMode) in a compat class
+        // that is only loaded on Android 12+, keeping Android 1.6-2.3 Dalvik verification clean.
+        try {
+            return DynamicColorCompat.build(context);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /** Visible to the compat helper for constructing a palette from resolved colors. */
+    public static KeyboardTheme fromDynamicColors(boolean light, int[] c) {
+        return new KeyboardTheme(
+                light,
+                c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9],
+                c[10], c[11], c[12], c[13], c[14], c[15], c[16], c[17], c[18], c[19]);
     }
 }

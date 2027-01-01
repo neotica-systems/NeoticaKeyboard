@@ -59,12 +59,21 @@ public final class KeyboardLayouts {
         public final int code;
         public final String label;
         public final String shiftedLabel;
+        /** Optional secondary text hint. Rendered top-left when {@link #hintOnLeft} is true. */
         public final String hint;
+        public final boolean hintOnLeft;
+        /**
+         * Gboard-style symbol hint rendered top-right (digit row / symbol placement). Hidden
+         * together with long-press popups when "Touch and hold keys for symbols" is off.
+         */
+        public final String symbolHint;
         public final String[] popups;
         public final String commitText;
         public final float weight;
         public final int type;
         public final boolean repeatable;
+        /** Combined Gboard-style comma/emoji key: tap commits the label, long-press Emoji/Settings. */
+        public final boolean emojiComma;
 
         public KeySpec(
                 int code,
@@ -76,15 +85,35 @@ public final class KeyboardLayouts {
                 float weight,
                 int type,
                 boolean repeatable) {
+            this(code, label, shiftedLabel, hint, false, null, popups, commitText,
+                    weight, type, repeatable, false);
+        }
+
+        public KeySpec(
+                int code,
+                String label,
+                String shiftedLabel,
+                String hint,
+                boolean hintOnLeft,
+                String symbolHint,
+                String[] popups,
+                String commitText,
+                float weight,
+                int type,
+                boolean repeatable,
+                boolean emojiComma) {
             this.code = code;
             this.label = label;
             this.shiftedLabel = shiftedLabel;
             this.hint = hint;
+            this.hintOnLeft = hintOnLeft;
+            this.symbolHint = symbolHint;
             this.popups = popups;
             this.commitText = commitText;
             this.weight = weight;
             this.type = type;
             this.repeatable = repeatable;
+            this.emojiComma = emojiComma;
         }
 
         public String getDisplayLabel(boolean shifted) {
@@ -202,7 +231,7 @@ public final class KeyboardLayouts {
 
     /** Builds the {@link KeyboardSpec} for the given mode, variant, and Enter label. */
     public static KeyboardSpec build(int mode, int variant, String enterLabel) {
-        return build(mode, variant, enterLabel, false);
+        return build(mode, variant, enterLabel, false, true, false, true);
     }
 
     /**
@@ -210,7 +239,7 @@ public final class KeyboardLayouts {
      * FH-LTR script toggle key on the QWERTY bottom row.
      */
     public static KeyboardSpec build(int mode, int variant, String enterLabel, boolean fhltrEnabled) {
-        return build(mode, variant, enterLabel, fhltrEnabled, true, false);
+        return build(mode, variant, enterLabel, fhltrEnabled, true, false, true);
     }
 
     /**
@@ -224,6 +253,22 @@ public final class KeyboardLayouts {
             boolean fhltrEnabled,
             boolean emojiKeyEnabled,
             boolean showNumberRow) {
+        return build(mode, variant, enterLabel, fhltrEnabled, emojiKeyEnabled,
+                showNumberRow, true);
+    }
+
+    /**
+     * Builds the {@link KeyboardSpec} with all layout options, including whether FH-LTR Latin
+     * sub-hints are shown (top-left).
+     */
+    public static KeyboardSpec build(
+            int mode,
+            int variant,
+            String enterLabel,
+            boolean fhltrEnabled,
+            boolean emojiKeyEnabled,
+            boolean showNumberRow,
+            boolean fhltrLatinHints) {
         String resolvedEnter = (enterLabel == null || enterLabel.length() == 0) ? "\u21B5" : enterLabel;
         switch (mode) {
             case MODE_SYMBOLS_1:
@@ -235,7 +280,7 @@ public final class KeyboardLayouts {
             case MODE_PHONE:
                 return buildPhone(resolvedEnter);
             case MODE_FHLTR:
-                return buildFhltr(resolvedEnter, emojiKeyEnabled, showNumberRow);
+                return buildFhltr(resolvedEnter, emojiKeyEnabled, showNumberRow, fhltrLatinHints);
             case MODE_QWERTY:
             default:
                 return buildQwerty(variant, resolvedEnter, fhltrEnabled, emojiKeyEnabled, showNumberRow);
@@ -248,6 +293,9 @@ public final class KeyboardLayouts {
             boolean fhltrEnabled,
             boolean emojiKeyEnabled,
             boolean showNumberRow) {
+        // Gboard-style symbol placement: digits on row 1, @ # $ _ & - + ( ) on row 2,
+        // * " ' : ; ! ? on row 3. Symbols are the top-right hint and first long-press item,
+        // with accented Latin variants preserved after them.
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 alpha('q', "1", chars("1")),
                 alpha('w', "2", chars("2")),
@@ -262,26 +310,26 @@ public final class KeyboardLayouts {
         }, 0f);
 
         KeyRow row2 = new KeyRow(new KeySpec[]{
-                alpha('a', null, chars("\u00E1\u00E0\u00E2\u00E3\u00E4\u00E5\u00E6\u0101")),
-                alpha('s', null, chars("\u00DF\u015B\u0161")),
-                alpha('d', null, null),
-                alpha('f', null, null),
-                alpha('g', null, null),
-                alpha('h', null, null),
-                alpha('j', null, null),
-                alpha('k', null, null),
-                alpha('l', null, null),
+                alpha('a', "@", chars("@\u00E1\u00E0\u00E2\u00E3\u00E4\u00E5\u00E6\u0101")),
+                alpha('s', "#", chars("#\u00DF\u015B\u0161")),
+                alpha('d', "$", chars("$")),
+                alpha('f', "_", chars("_")),
+                alpha('g', "&", chars("&")),
+                alpha('h', "-", chars("-")),
+                alpha('j', "+", chars("+")),
+                alpha('k', "(", chars("(")),
+                alpha('l', ")", chars(")")),
         }, 0.5f);
 
         KeyRow row3 = new KeyRow(new KeySpec[]{
                 mod(KEYCODE_SHIFT, "", 1.5f, false),
-                alpha('z', null, chars("\u017E\u017A")),
-                alpha('x', null, null),
-                alpha('c', null, chars("\u00E7\u0107\u010D")),
-                alpha('v', null, null),
-                alpha('b', null, null),
-                alpha('n', null, chars("\u00F1\u0144")),
-                alpha('m', null, null),
+                alpha('z', "*", chars("*\u017E\u017A")),
+                alpha('x', "\"", chars("\"\u201C\u201D")),
+                alpha('c', "'", chars("'\u2018\u2019\u00E7\u0107\u010D")),
+                alpha('v', ":", chars(":")),
+                alpha('b', ";", chars(";")),
+                alpha('n', "!", chars("!\u00F1\u0144")),
+                alpha('m', "?", chars("?")),
                 mod(KEYCODE_DELETE, "", 1.5f, true),
         }, 0f);
 
@@ -306,12 +354,12 @@ public final class KeyboardLayouts {
             }, 0f);
         } else if (fhltrEnabled) {
             if (emojiKeyEnabled) {
+                // Gboard-style merged comma/emoji key beside the spacebar.
                 row4 = new KeyRow(new KeySpec[]{
                         symbolsKey(1.3f, true),
                         mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
-                        emojiKey(1.0f),
-                        sym(',', null, chars(";:"), 0.9f),
-                        space(3.4f),
+                        emojiCommaKey(',', ",", 1.2f),
+                        space(4.1f),
                         sym('.', null, chars("?!,'\"-:/"), 0.9f),
                         action(KEYCODE_ENTER, enterLabel, 1.5f),
                 }, 0f);
@@ -329,9 +377,8 @@ public final class KeyboardLayouts {
             if (emojiKeyEnabled) {
                 row4 = new KeyRow(new KeySpec[]{
                         symbolsKey(1.4f, true),
-                        emojiKey(1.1f),
-                        sym(',', null, chars(";:"), 1.0f),
-                        space(3.9f),
+                        emojiCommaKey(',', ",", 1.3f),
+                        space(4.7f),
                         sym('.', null, chars("?!,'\"-:/"), 1.0f),
                         action(KEYCODE_ENTER, enterLabel, 1.6f),
                 }, 0f);
@@ -355,52 +402,57 @@ public final class KeyboardLayouts {
 
     /**
      * QWERTY-mapped FH-LTR 2016 abugida layout (spec v0.2.0).
-     * Each key renders its canonical FH-LTR vector glyph with a Latin sub-hint in the
-     * top-right corner; Shift toggles word-initial full vowel glyphs / combining marks and
-     * direct NG, and long-press offers alternate forms and top-row digits.
+     * Each key renders its canonical FH-LTR vector glyph with an optional Latin sub-hint in the
+     * top-left corner and the Gboard-style symbol hint top-right; Shift toggles word-initial full
+     * vowel glyphs / combining marks and direct NG, and long-press offers alternate forms plus the
+     * symbol and top-row digits.
      */
-    private static KeyboardSpec buildFhltr(String enterLabel, boolean emojiKeyEnabled, boolean showNumberRow) {
+    private static KeyboardSpec buildFhltr(
+            String enterLabel,
+            boolean emojiKeyEnabled,
+            boolean showNumberRow,
+            boolean fhltrLatinHints) {
         String ngStr = fhltrStr(FhltrGlyphs.C_NG);
 
         KeyRow row1 = new KeyRow(new KeySpec[]{
-                fhltrKey(FhltrGlyphs.C_Q, null, "q", new String[]{"1"}),
-                fhltrKey(FhltrGlyphs.C_W, null, "w", new String[]{"2"}),
-                fhltrKey(FhltrGlyphs.V_E, fhltrStr(FhltrGlyphs.S_E_INIT), "e",
-                        new String[]{fhltrStr(FhltrGlyphs.V_E), fhltrStr(FhltrGlyphs.S_E_INIT), "3"}),
-                fhltrKey(FhltrGlyphs.C_R, null, "r", new String[]{"4"}),
-                fhltrKey(FhltrGlyphs.C_T, null, "t", new String[]{"5"}),
-                fhltrKey(FhltrGlyphs.C_Y, null, "y", new String[]{"6"}),
-                fhltrKey(FhltrGlyphs.V_U, fhltrStr(FhltrGlyphs.S_U_INIT), "u",
-                        new String[]{fhltrStr(FhltrGlyphs.V_U), fhltrStr(FhltrGlyphs.S_U_INIT), "7"}),
-                fhltrKey(FhltrGlyphs.V_I, fhltrStr(FhltrGlyphs.S_I_INIT), "i",
-                        new String[]{fhltrStr(FhltrGlyphs.V_I), fhltrStr(FhltrGlyphs.S_I_INIT), "8"}),
-                fhltrKey(FhltrGlyphs.V_O, fhltrStr(FhltrGlyphs.S_O_INIT), "o",
-                        new String[]{fhltrStr(FhltrGlyphs.V_O), fhltrStr(FhltrGlyphs.S_O_INIT), "9"}),
-                fhltrKey(FhltrGlyphs.C_P, null, "p", new String[]{"0"}),
+                fhltrKey(FhltrGlyphs.C_Q, null, "q", "1", new String[]{"1"}),
+                fhltrKey(FhltrGlyphs.C_W, null, "w", "2", new String[]{"2"}),
+                fhltrKey(FhltrGlyphs.V_E, fhltrStr(FhltrGlyphs.S_E_INIT), "e", "3",
+                        new String[]{"3", fhltrStr(FhltrGlyphs.V_E), fhltrStr(FhltrGlyphs.S_E_INIT)}),
+                fhltrKey(FhltrGlyphs.C_R, null, "r", "4", new String[]{"4"}),
+                fhltrKey(FhltrGlyphs.C_T, null, "t", "5", new String[]{"5"}),
+                fhltrKey(FhltrGlyphs.C_Y, null, "y", "6", new String[]{"6"}),
+                fhltrKey(FhltrGlyphs.V_U, fhltrStr(FhltrGlyphs.S_U_INIT), "u", "7",
+                        new String[]{"7", fhltrStr(FhltrGlyphs.V_U), fhltrStr(FhltrGlyphs.S_U_INIT)}),
+                fhltrKey(FhltrGlyphs.V_I, fhltrStr(FhltrGlyphs.S_I_INIT), "i", "8",
+                        new String[]{"8", fhltrStr(FhltrGlyphs.V_I), fhltrStr(FhltrGlyphs.S_I_INIT)}),
+                fhltrKey(FhltrGlyphs.V_O, fhltrStr(FhltrGlyphs.S_O_INIT), "o", "9",
+                        new String[]{"9", fhltrStr(FhltrGlyphs.V_O), fhltrStr(FhltrGlyphs.S_O_INIT)}),
+                fhltrKey(FhltrGlyphs.C_P, null, "p", "0", new String[]{"0"}),
         }, 0f);
 
         KeyRow row2 = new KeyRow(new KeySpec[]{
-                fhltrKey(FhltrGlyphs.V_A, fhltrStr(FhltrGlyphs.S_A_INIT), "a",
-                        new String[]{fhltrStr(FhltrGlyphs.V_A), fhltrStr(FhltrGlyphs.S_A_INIT)}),
-                fhltrKey(FhltrGlyphs.C_S, null, "s", null),
-                fhltrKey(FhltrGlyphs.C_D, null, "d", null),
-                fhltrKey(FhltrGlyphs.C_F, null, "f", null),
-                fhltrKey(FhltrGlyphs.C_G, ngStr, "g", new String[]{ngStr}),
-                fhltrKey(FhltrGlyphs.C_H, null, "h", null),
-                fhltrKey(FhltrGlyphs.C_J, null, "j", null),
-                fhltrKey(FhltrGlyphs.C_K, null, "k", null),
-                fhltrKey(FhltrGlyphs.C_L, null, "l", null),
+                fhltrKey(FhltrGlyphs.V_A, fhltrStr(FhltrGlyphs.S_A_INIT), "a", "@",
+                        new String[]{"@", fhltrStr(FhltrGlyphs.V_A), fhltrStr(FhltrGlyphs.S_A_INIT)}),
+                fhltrKey(FhltrGlyphs.C_S, null, "s", "#", new String[]{"#"}),
+                fhltrKey(FhltrGlyphs.C_D, null, "d", "$", new String[]{"$"}),
+                fhltrKey(FhltrGlyphs.C_F, null, "f", "_", new String[]{"_"}),
+                fhltrKey(FhltrGlyphs.C_G, ngStr, "g", "&", new String[]{"&", ngStr}),
+                fhltrKey(FhltrGlyphs.C_H, null, "h", "-", new String[]{"-"}),
+                fhltrKey(FhltrGlyphs.C_J, null, "j", "+", new String[]{"+"}),
+                fhltrKey(FhltrGlyphs.C_K, null, "k", "(", new String[]{"("}),
+                fhltrKey(FhltrGlyphs.C_L, null, "l", ")", new String[]{")"}),
         }, 0.5f);
 
         KeyRow row3 = new KeyRow(new KeySpec[]{
                 mod(KEYCODE_SHIFT, "", 1.5f, false),
-                fhltrKey(FhltrGlyphs.C_Z, null, "z", null),
-                fhltrKey(FhltrGlyphs.C_X, null, "x", null),
-                fhltrKey(FhltrGlyphs.C_C, null, "c", null),
-                fhltrKey(FhltrGlyphs.C_V, null, "v", null),
-                fhltrKey(FhltrGlyphs.C_B, null, "b", null),
-                fhltrKey(FhltrGlyphs.C_N, ngStr, "n", new String[]{ngStr}),
-                fhltrKey(FhltrGlyphs.C_M, null, "m", null),
+                fhltrKey(FhltrGlyphs.C_Z, null, "z", "*", new String[]{"*"}),
+                fhltrKey(FhltrGlyphs.C_X, null, "x", "\"", new String[]{"\""}),
+                fhltrKey(FhltrGlyphs.C_C, null, "c", "'", new String[]{"'"}),
+                fhltrKey(FhltrGlyphs.C_V, null, "v", ":", new String[]{":"}),
+                fhltrKey(FhltrGlyphs.C_B, null, "b", ";", new String[]{";"}),
+                fhltrKey(FhltrGlyphs.C_N, ngStr, "n", "!", new String[]{"!", ngStr}),
+                fhltrKey(FhltrGlyphs.C_M, null, "m", "?", new String[]{"?"}),
                 mod(KEYCODE_DELETE, "", 1.5f, true),
         }, 0f);
 
@@ -409,10 +461,8 @@ public final class KeyboardLayouts {
             row4 = new KeyRow(new KeySpec[]{
                     symbolsKey(1.3f, true),
                     mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
-                    emojiKey(1.0f),
-                    new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
-                            new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
-                    space(3.4f),
+                    emojiCommaKey(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), 1.2f),
+                    space(4.1f),
                     new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
                             new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
                     action(KEYCODE_ENTER, enterLabel, 1.5f),
@@ -430,16 +480,46 @@ public final class KeyboardLayouts {
             }, 0f);
         }
 
-        if (showNumberRow) {
-            return new KeyboardSpec(MODE_FHLTR, VARIANT_NORMAL,
-                    new KeyRow[]{numberRow(), row1, row2, row3, row4});
+        KeyboardSpec spec = showNumberRow
+                ? new KeyboardSpec(MODE_FHLTR, VARIANT_NORMAL,
+                        new KeyRow[]{numberRow(), row1, row2, row3, row4})
+                : new KeyboardSpec(MODE_FHLTR, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
+        return withLatinHints(spec, fhltrLatinHints);
+    }
+
+    private static KeyboardSpec withLatinHints(KeyboardSpec spec, boolean show) {
+        if (show) {
+            return spec;
         }
-        return new KeyboardSpec(MODE_FHLTR, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
+        KeyRow[] rows = new KeyRow[spec.rows.length];
+        for (int r = 0; r < spec.rows.length; r++) {
+            KeyRow row = spec.rows[r];
+            KeySpec[] keys = new KeySpec[row.keys.length];
+            for (int c = 0; c < keys.length; c++) {
+                KeySpec k = row.keys[c];
+                if (k.hintOnLeft && k.hint != null) {
+                    keys[c] = new KeySpec(
+                            k.code, k.label, k.shiftedLabel, null, true, k.symbolHint,
+                            k.popups, k.commitText, k.weight, k.type, k.repeatable, k.emojiComma);
+                } else {
+                    keys[c] = k;
+                }
+            }
+            rows[r] = new KeyRow(keys, row.sidePaddingWeight);
+        }
+        return new KeyboardSpec(spec.mode, spec.variant, rows);
     }
 
     private static KeySpec emojiKey(float weight) {
         return new KeySpec(KEYCODE_EMOJI, "\u263A", null, null,
                 new String[]{POPUP_LABEL_SETTINGS}, null, weight, TYPE_MODIFIER, false);
+    }
+
+    /** Combined Gboard-style comma/emoji key: tap commits the comma, long-press opens Emoji/Settings. */
+    private static KeySpec emojiCommaKey(int code, String label, float weight) {
+        return new KeySpec(code, label, null, null, false, null,
+                new String[]{POPUP_LABEL_EMOJI, POPUP_LABEL_SETTINGS},
+                null, weight, TYPE_MODIFIER, false, true);
     }
 
     /** ?123 key; when the dedicated emoji key is hidden, its long-press offers Emoji + Settings. */
@@ -468,9 +548,14 @@ public final class KeyboardLayouts {
         }, 0f);
     }
 
-    private static KeySpec fhltrKey(int codePoint, String shiftedLabel, String latinHint, String[] popups) {
-        return new KeySpec(codePoint, fhltrStr(codePoint), shiftedLabel, latinHint, popups,
-                null, 1.0f, TYPE_CHAR, false);
+    private static KeySpec fhltrKey(
+            int codePoint,
+            String shiftedLabel,
+            String latinHint,
+            String symbolHint,
+            String[] popups) {
+        return new KeySpec(codePoint, fhltrStr(codePoint), shiftedLabel, latinHint, true,
+                symbolHint, popups, null, 1.0f, TYPE_CHAR, false, false);
     }
 
     private static String fhltrStr(int codePoint) {
@@ -520,9 +605,8 @@ public final class KeyboardLayouts {
         if (emojiKeyEnabled) {
             row4 = new KeyRow(new KeySpec[]{
                     mod(KEYCODE_MODE_ALPHA, "ABC", 1.4f, false),
-                    emojiKey(1.1f),
-                    sym(',', null, null, 1.0f),
-                    space(3.9f),
+                    emojiCommaKey(',', ",", 1.3f),
+                    space(4.7f),
                     sym('.', null, chars("\u2026"), 1.0f),
                     action(KEYCODE_ENTER, enterLabel, 1.6f),
             }, 0f);
@@ -656,10 +740,12 @@ public final class KeyboardLayouts {
         return new KeyboardSpec(MODE_PHONE, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
     }
 
-    private static KeySpec alpha(char ch, String hint, String[] popups) {
+    /** Letter key with Gboard-style symbol hint (top-right) and long-press popup list. */
+    private static KeySpec alpha(char ch, String symbolHint, String[] popups) {
         String lower = String.valueOf(ch);
         String upper = String.valueOf(Character.toUpperCase(ch));
-        return new KeySpec(ch, lower, upper, hint, popups, null, 1.0f, TYPE_CHAR, false);
+        return new KeySpec(ch, lower, upper, null, false, symbolHint, popups,
+                null, 1.0f, TYPE_CHAR, false, false);
     }
 
     private static KeySpec sym(char ch, String hint, String[] popups, float weight) {

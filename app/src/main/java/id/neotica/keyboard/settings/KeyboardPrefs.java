@@ -18,6 +18,13 @@ public final class KeyboardPrefs {
     public static final String KEY_THEME = "theme";
     public static final String THEME_INDIGO = "indigo";
     public static final String THEME_LIGHT = "light";
+    public static final String THEME_MATERIAL_YOU = "material_you";
+
+    public static final String KEY_FHLTR_LATIN_HINTS = "fhltr_latin_hints";
+    public static final String KEY_LONG_PRESS_DELAY_MS = "long_press_delay_ms";
+    public static final int MIN_LONG_PRESS_DELAY_MS = 150;
+    public static final int MAX_LONG_PRESS_DELAY_MS = 600;
+    public static final int DEFAULT_LONG_PRESS_DELAY_MS = 380;
 
     public static final String KEY_PREVIEW_POPUP = "key_preview_popup";
     public static final String KEY_AUTO_CAP = "auto_capitalization";
@@ -45,16 +52,57 @@ public final class KeyboardPrefs {
 
     public String getTheme() {
         String val = prefs.getString(KEY_THEME, THEME_INDIGO);
-        return THEME_LIGHT.equals(val) ? THEME_LIGHT : THEME_INDIGO;
+        if (THEME_LIGHT.equals(val) || THEME_MATERIAL_YOU.equals(val)) {
+            return val;
+        }
+        return THEME_INDIGO;
     }
 
+    /** True only when the stored theme is the static Light palette (not Material You). */
     public boolean isLightTheme() {
         return THEME_LIGHT.equals(getTheme());
     }
 
+    /** True when Material You is stored; callers must verify dynamic color support. */
+    public boolean isMaterialYouTheme() {
+        return THEME_MATERIAL_YOU.equals(getTheme());
+    }
+
     public void setTheme(String theme) {
-        String normalized = THEME_LIGHT.equals(theme) ? THEME_LIGHT : THEME_INDIGO;
+        String normalized;
+        if (THEME_LIGHT.equals(theme) || THEME_MATERIAL_YOU.equals(theme)) {
+            normalized = theme;
+        } else {
+            normalized = THEME_INDIGO;
+        }
         prefs.edit().putString(KEY_THEME, normalized).commit();
+    }
+
+    public boolean isFhltrLatinHintsEnabled() {
+        return prefs.getBoolean(KEY_FHLTR_LATIN_HINTS, true);
+    }
+
+    public void setFhltrLatinHintsEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_FHLTR_LATIN_HINTS, enabled).commit();
+    }
+
+    public int getLongPressDelayMs() {
+        return clampLongPressDelayMs(
+                prefs.getInt(KEY_LONG_PRESS_DELAY_MS, DEFAULT_LONG_PRESS_DELAY_MS));
+    }
+
+    public void setLongPressDelayMs(int delayMs) {
+        prefs.edit().putInt(KEY_LONG_PRESS_DELAY_MS, clampLongPressDelayMs(delayMs)).commit();
+    }
+
+    public static int clampLongPressDelayMs(int delayMs) {
+        if (delayMs < MIN_LONG_PRESS_DELAY_MS) {
+            return MIN_LONG_PRESS_DELAY_MS;
+        }
+        if (delayMs > MAX_LONG_PRESS_DELAY_MS) {
+            return MAX_LONG_PRESS_DELAY_MS;
+        }
+        return delayMs;
     }
 
     public boolean isKeyPreviewEnabled() {

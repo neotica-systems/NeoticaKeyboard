@@ -82,4 +82,57 @@ public final class TextDeletionHelper {
         int deleteLen = computeDeleteLength(before);
         ic.deleteSurroundingText(deleteLen, 0);
     }
+
+    /**
+     * Computes how many trailing UTF-16 code units form the previous word (to be deleted by the
+     * swipe-left-on-Backspace gesture). Trailing whitespace is included with the word, and a
+     * whitespace-only run is deleted in full. Returns 0 for null/empty input.
+     */
+    public static int computeWordDeleteLength(CharSequence textBeforeCursor) {
+        if (textBeforeCursor == null || textBeforeCursor.length() == 0) {
+            return 0;
+        }
+        int end = textBeforeCursor.length();
+        int i = end;
+        while (i > 0 && Character.isWhitespace(textBeforeCursor.charAt(i - 1))) {
+            i--;
+        }
+        while (i > 0 && !Character.isWhitespace(textBeforeCursor.charAt(i - 1))) {
+            i--;
+        }
+        return end - i;
+    }
+
+    /**
+     * Deletes the current selection (if any) or the previous word before the cursor.
+     * Surrogate pairs and variation selectors are included atomically because word boundaries
+     * are computed on full UTF-16 code units.
+     */
+    public static void deletePreviousWord(InputConnection ic) {
+        if (ic == null) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= 9) {
+            CharSequence selected = InputConnectionCompat.getSelectedText(ic);
+            if (selected != null && selected.length() > 0) {
+                ic.commitText("", 1);
+                return;
+            }
+        }
+
+        CharSequence before = ic.getTextBeforeCursor(128, 0);
+        if (before == null || before.length() == 0) {
+            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL));
+            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL));
+            return;
+        }
+
+        int deleteLen = computeWordDeleteLength(before);
+        if (deleteLen <= 0) {
+            deleteBackward(ic);
+            return;
+        }
+        ic.deleteSurroundingText(deleteLen, 0);
+    }
 }

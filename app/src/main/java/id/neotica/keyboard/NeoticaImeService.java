@@ -63,12 +63,14 @@ public final class NeoticaImeService extends InputMethodService
     private boolean soundEnabled = false;
     private boolean vibrateEnabled = true;
     private boolean fhltrEnabled = true;
+    private boolean fhltrLatinHintsEnabled = true;
     private boolean emojiKeyEnabled = true;
     private boolean numberRowEnabled = false;
     private boolean numberRowForPasswordsEnabled = false;
     private boolean doubleSpacePeriodEnabled = true;
     private boolean autoSpacePunctuationEnabled = false;
     private boolean autoSwitchApostropheEnabled = true;
+    private long longPressDelayMs = KeyboardPrefs.DEFAULT_LONG_PRESS_DELAY_MS;
     private long lastSpacePressTime = 0L;
 
     @Override
@@ -179,6 +181,8 @@ public final class NeoticaImeService extends InputMethodService
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        // Refresh dynamic Material You palette and orientation-dependent layout metrics.
+        reloadPreferences();
         if (keyboardView != null) {
             keyboardView.dismissPopups();
             keyboardView.requestLayout();
@@ -199,27 +203,45 @@ public final class NeoticaImeService extends InputMethodService
         if (prefs == null) {
             prefs = new KeyboardPrefs(this);
         }
-        KeyboardTheme theme = KeyboardTheme.forLight(prefs.isLightTheme());
+        KeyboardTheme theme = resolveTheme();
         autoCapEnabled = prefs.isAutoCapEnabled();
         soundEnabled = prefs.isSoundOnKeypressEnabled();
         vibrateEnabled = prefs.isVibrateOnKeypressEnabled();
         fhltrEnabled = prefs.isFhltrEnabled();
+        fhltrLatinHintsEnabled = prefs.isFhltrLatinHintsEnabled();
         emojiKeyEnabled = prefs.isEmojiKeyEnabled();
         numberRowEnabled = prefs.isNumberRowEnabled();
         numberRowForPasswordsEnabled = prefs.isNumberRowForPasswordsEnabled();
         doubleSpacePeriodEnabled = prefs.isDoubleSpacePeriodEnabled();
         autoSpacePunctuationEnabled = prefs.isAutoSpacePunctuationEnabled();
         autoSwitchApostropheEnabled = prefs.isAutoSwitchAfterApostropheEnabled();
+        longPressDelayMs = prefs.getLongPressDelayMs();
 
         if (keyboardView != null) {
             keyboardView.setTheme(theme);
             keyboardView.setKeyPreviewEnabled(prefs.isKeyPreviewEnabled());
             keyboardView.setLongPressSymbolsEnabled(prefs.isTouchAndHoldSymbolsEnabled());
+            keyboardView.setLongPressDelayMs(longPressDelayMs);
         }
         if (emojiPickerView != null) {
             emojiPickerView.setTheme(theme);
             emojiPickerView.setRecentEmojis(prefs.getRecentEmojis());
         }
+    }
+
+    /**
+     * Resolves the active keyboard palette. Material You is only applied when the device
+     * supports dynamic system colors (Android 12+ with the system palette resources); on
+     * unsupported versions a stored Material You preference falls back to Neotica Indigo.
+     */
+    private KeyboardTheme resolveTheme() {
+        if (prefs.isMaterialYouTheme()) {
+            KeyboardTheme dynamic = KeyboardTheme.dynamic(this);
+            if (dynamic != null) {
+                return dynamic;
+            }
+        }
+        return KeyboardTheme.forLight(prefs.isLightTheme());
     }
 
     private void applyCurrentLayout() {
@@ -235,7 +257,8 @@ public final class NeoticaImeService extends InputMethodService
                         currentEnterLabel,
                         fhltrEnabled,
                         emojiKeyEnabled,
-                        showNumberRow));
+                        showNumberRow,
+                        fhltrLatinHintsEnabled));
         keyboardView.setShiftState(shiftController.getState());
         if (emojiPickerView != null) {
             emojiPickerView.setTargetHeightPx(keyboardView.computeDesiredHeightPx());
@@ -319,6 +342,15 @@ public final class NeoticaImeService extends InputMethodService
         } catch (RuntimeException ignored) {
             // Defensively ignore AudioService failures on early boot / headless emulators
         }
+    }
+
+    @Override
+    public void onDeleteWord() {
+        InputConnection ic = getCurrentInputConnection();
+        TextDeletionHelper.deletePreviousWord(ic);
+        lastSpacePressTime = 0L;
+        playKeyboardTapHaptic();
+        updateAutoCapitalization();
     }
 
     @Override
