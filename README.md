@@ -49,5 +49,6 @@ adb shell ime set id.neotica.keyboard/.NeoticaImeService
 Each GitHub Release (`v*`) publishes:
 - `NeoticaKeyboard-v<version>.apk` (JAR v1 + APK v2 signed, `dex 035`, `minSdkVersion 4`, `targetSdkVersion 24`, < 500 KB)
 - `SHA256SUMS.txt`
+- An automatic moderation draft submission to **HoloMarket** (`POST https://public.neotica.id/publish`, overridable via the `HOLOMARKET_PUBLISH_URL` repository variable; no secrets required).
 
 `neotica-systems/NeoticaOS` pulls this release APK into `/system/app/NeoticaKeyboard.apk` via `scripts/fetch-prebuilt-apps.sh` and replaces AOSP `LatinIME`.

@@ -134,3 +134,26 @@ jobs:
           files: |
             dist/${{ steps.version.outputs.apk-name }}
             dist/SHA256SUMS.txt
+
+      - name: Publish to HoloMarket
+        if: github.ref_type == 'tag' || inputs.publish_release == true
+        env:
+          HOLOMARKET_PUBLISH_URL: ${{ vars.HOLOMARKET_PUBLISH_URL || 'https://public.neotica.id/publish' }}
+        run: |
+          HTTP_CODE=$(curl -sS -o /tmp/holomarket-response.txt -w "%{http_code}" \
+            -X POST "$HOLOMARKET_PUBLISH_URL" \
+            -F "file=@dist/${{ steps.version.outputs.apk-name }}" \
+            -F "repository=${{ github.repository }}" \
+            -F "tag=${{ steps.version.outputs.tag }}" \
+            -F "title=Neotica Keyboard" \
+            -F "developer=Neotica Systems" \
+            -F "description=Official standalone Android IME for the Neotica Retro Ecosystem (Android 1.6+ to modern Android) with Neotica Indigo UI and Emoji 17.0 support." \
+            -F "categories=Tools")
+          echo "HoloMarket publish HTTP $HTTP_CODE"
+          cat /tmp/holomarket-response.txt
+          echo ""
+          if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "202" ]; then
+            echo "HoloMarket publish failed with HTTP $HTTP_CODE" >&2
+            exit 1
+          fi
+
