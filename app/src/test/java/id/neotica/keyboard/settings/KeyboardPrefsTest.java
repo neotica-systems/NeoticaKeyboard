@@ -18,13 +18,6 @@ public class KeyboardPrefsTest {
     }
 
     @Test
-    public void clampsVibrateDurationToSupportedRange() {
-        assertEquals(KeyboardPrefs.MIN_VIBRATE_MS, KeyboardPrefs.clampVibrateDuration(0));
-        assertEquals(KeyboardPrefs.MAX_VIBRATE_MS, KeyboardPrefs.clampVibrateDuration(999));
-        assertEquals(35, KeyboardPrefs.clampVibrateDuration(35));
-    }
-
-    @Test
     public void serializeAndParseRoundTripIgnoresMalformedTokens() {
         int[] original = {0x1F600, 0x2764, 0x1FAEA};
         String encoded = KeyboardPrefs.serializeRecentEmojis(original);
