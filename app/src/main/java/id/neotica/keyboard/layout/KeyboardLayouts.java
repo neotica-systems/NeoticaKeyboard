@@ -35,7 +35,11 @@ public final class KeyboardLayouts {
     public static final int KEYCODE_EMOJI = -12;
     public static final int KEYCODE_COMMIT_STRING = -13;
     public static final int KEYCODE_SWITCH_SCRIPT = -14;
+    public static final int KEYCODE_OPEN_SETTINGS = -15;
     public static final int KEYCODE_SPACE = 32;
+
+    /** Label shown in the Emoji key's long-press popup to launch Keyboard Settings. */
+    public static final String POPUP_LABEL_SETTINGS = "Settings";
 
     // Key visual types
     public static final int TYPE_CHAR = 0;
@@ -283,7 +287,7 @@ public final class KeyboardLayouts {
             row4 = new KeyRow(new KeySpec[]{
                     mod(KEYCODE_MODE_SYMBOLS, "?123", 1.3f, false),
                     mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
-                    mod(KEYCODE_EMOJI, "\u263A", 1.0f, false),
+                    emojiKey(1.0f),
                     sym(',', null, chars(";:"), 0.9f),
                     space(3.4f),
                     sym('.', null, chars("?!,'\"-:/"), 0.9f),
@@ -292,7 +296,7 @@ public final class KeyboardLayouts {
         } else {
             row4 = new KeyRow(new KeySpec[]{
                     mod(KEYCODE_MODE_SYMBOLS, "?123", 1.4f, false),
-                    mod(KEYCODE_EMOJI, "\u263A", 1.1f, false),
+                    emojiKey(1.1f),
                     sym(',', null, chars(";:"), 1.0f),
                     space(3.9f),
                     sym('.', null, chars("?!,'\"-:/"), 1.0f),
@@ -359,7 +363,7 @@ public final class KeyboardLayouts {
         KeyRow row4 = new KeyRow(new KeySpec[]{
                 mod(KEYCODE_MODE_SYMBOLS, "?123", 1.3f, false),
                 mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
-                mod(KEYCODE_EMOJI, "\u263A", 1.0f, false),
+                emojiKey(1.0f),
                 new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
                         new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
                 space(3.4f),
@@ -369,6 +373,11 @@ public final class KeyboardLayouts {
         }, 0f);
 
         return new KeyboardSpec(MODE_FHLTR, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
+    }
+
+    private static KeySpec emojiKey(float weight) {
+        return new KeySpec(KEYCODE_EMOJI, "\u263A", null, null,
+                new String[]{POPUP_LABEL_SETTINGS}, null, weight, TYPE_MODIFIER, false);
     }
 
     private static KeySpec fhltrKey(int codePoint, String shiftedLabel, String latinHint, String[] popups) {
@@ -425,7 +434,7 @@ public final class KeyboardLayouts {
 
         KeyRow row4 = new KeyRow(new KeySpec[]{
                 mod(KEYCODE_MODE_ALPHA, "ABC", 1.4f, false),
-                mod(KEYCODE_EMOJI, "\u263A", 1.1f, false),
+                emojiKey(1.1f),
                 sym(',', null, null, 1.0f),
                 space(3.9f),
                 sym('.', null, chars("\u2026"), 1.0f),

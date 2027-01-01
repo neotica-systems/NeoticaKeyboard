@@ -30,5 +30,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Toggleable home-screen launcher icon alias pointing to KeyboardSettingsActivity -->
+        <activity-alias
+            android:name=".LauncherSettingsAlias"
+            android:targetActivity=".settings.KeyboardSettingsActivity"
+            android:label="@string/app_name"
+            android:icon="@drawable/ic_launcher"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
     </application>
 </manifest>

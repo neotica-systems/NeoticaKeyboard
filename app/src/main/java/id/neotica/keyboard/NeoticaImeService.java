@@ -1,6 +1,7 @@
 package id.neotica.keyboard;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.inputmethodservice.InputMethodService;
 import android.media.AudioManager;
@@ -19,6 +20,7 @@ import id.neotica.keyboard.layout.EmojiCatalog;
 import id.neotica.keyboard.layout.FhltrGlyphs;
 import id.neotica.keyboard.layout.KeyboardLayouts;
 import id.neotica.keyboard.settings.KeyboardPrefs;
+import id.neotica.keyboard.settings.KeyboardSettingsActivity;
 import id.neotica.keyboard.view.EmojiPickerView;
 import id.neotica.keyboard.view.KeyboardTheme;
 import id.neotica.keyboard.view.NeoticaKeyboardView;
@@ -124,6 +126,17 @@ public final class NeoticaImeService extends InputMethodService
         showKeyboardPanel();
         applyCurrentLayout();
         updateAutoCapitalization();
+    }
+
+    @Override
+    public void onWindowShown() {
+        super.onWindowShown();
+        reloadPreferences();
+        if (!fhltrEnabled && currentMode == KeyboardLayouts.MODE_FHLTR) {
+            activeScriptMode = KeyboardLayouts.MODE_QWERTY;
+            currentMode = KeyboardLayouts.MODE_QWERTY;
+        }
+        applyCurrentLayout();
     }
 
     @Override
@@ -344,6 +357,10 @@ public final class NeoticaImeService extends InputMethodService
                 showEmojiPanel();
                 return;
 
+            case KeyboardLayouts.KEYCODE_OPEN_SETTINGS:
+                openKeyboardSettings();
+                return;
+
             case KeyboardLayouts.KEYCODE_SPACE:
                 if (ic != null) {
                     ic.commitText(" ", 1);
@@ -459,5 +476,18 @@ public final class NeoticaImeService extends InputMethodService
         playClickSound(0);
         showKeyboardPanel();
         updateAutoCapitalization();
+    }
+
+    private void openKeyboardSettings() {
+        if (keyboardView != null) {
+            keyboardView.dismissPopups();
+        }
+        try {
+            Intent intent = new Intent(this, KeyboardSettingsActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (RuntimeException ignored) {
+            // Defensive guard if Settings activity cannot be launched
+        }
     }
 }
