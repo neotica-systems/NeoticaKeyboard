@@ -18,6 +18,7 @@ import android.view.View;
 import java.util.Locale;
 
 import id.neotica.keyboard.compat.MultiTouchCompat;
+import id.neotica.keyboard.input.BackspaceSwipeController;
 import id.neotica.keyboard.input.ShiftStateController;
 import id.neotica.keyboard.layout.KeyboardLayouts;
 import id.neotica.keyboard.layout.KeyboardLayouts.KeyRow;
@@ -39,12 +40,13 @@ public final class NeoticaKeyboardView extends View {
         void onKey(int primaryCode, String label);
         void onText(String text);
         void onPressFeedback(int primaryCode);
+        void onDeleteWord();
     }
 
     private static final int MSG_LONG_PRESS = 1;
     private static final int MSG_REPEAT_DELETE = 2;
 
-    private static final long LONG_PRESS_TIMEOUT_MS = 380L;
+    private static final long DEFAULT_LONG_PRESS_DELAY_MS = 380L;
     private static final long REPEAT_INITIAL_DELAY_MS = 400L;
     private static final long REPEAT_INTERVAL_MS = 55L;
 
@@ -61,6 +63,7 @@ public final class NeoticaKeyboardView extends View {
     private final float density;
     private final KeyPopupWindow popupWindow;
     private final FhltrGlyphRenderer fhltrRenderer;
+    private final BackspaceSwipeController deleteSwipeController;
 
     private final Paint bgPaint = new Paint();
     private final Paint dividerPaint = new Paint();
@@ -80,10 +83,13 @@ public final class NeoticaKeyboardView extends View {
     private int shiftState = ShiftStateController.SHIFT_OFF;
     private boolean keyPreviewEnabled = true;
     private boolean longPressSymbolsEnabled = true;
+    private long longPressDelayMs = DEFAULT_LONG_PRESS_DELAY_MS;
 
     private int activePointerId = -1;
     private KeyBounds pressedKey = null;
     private boolean repeatTriggered = false;
+    private boolean deleteSwipeTracking = false;
+    private float deleteSwipeStartX = 0f;
     private int lastBgHeight = -1;
 
     private final Handler handler = new Handler() {
@@ -106,6 +112,7 @@ public final class NeoticaKeyboardView extends View {
         this.density = context.getResources().getDisplayMetrics().density;
         this.popupWindow = new KeyPopupWindow(context);
         this.fhltrRenderer = new FhltrGlyphRenderer(density);
+        this.deleteSwipeController = new BackspaceSwipeController(density);
         this.keyboardSpec = KeyboardLayouts.build(
                 KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5");
 
@@ -155,6 +162,14 @@ public final class NeoticaKeyboardView extends View {
 
     public boolean isLongPressSymbolsEnabled() {
         return longPressSymbolsEnabled;
+    }
+
+    public void setLongPressDelayMs(long delayMs) {
+        this.longPressDelayMs = Math.max(50L, delayMs);
+    }
+
+    public long getLongPressDelayMs() {
+        return longPressDelayMs;
     }
 
     public void setShiftState(int shiftState) {
@@ -334,13 +349,15 @@ public final class NeoticaKeyboardView extends View {
                 drawReturnIcon(canvas, rect, useAccentFill ? theme.accentText : theme.textPrimary);
             } else if (spec.code == KeyboardLayouts.KEYCODE_EMOJI) {
                 drawSmileyIcon(canvas, rect);
+            } else if (spec.emojiComma) {
+                drawEmojiCommaIcon(canvas, rect, spec);
             } else if (spec.type == KeyboardLayouts.TYPE_SPACE) {
                 drawSpacebarHint(canvas, rect);
             } else {
                 drawKeyLabel(canvas, rect, spec, shifted, useAccentFill);
             }
 
-            // Draw top-right sub-hint or subtle long-press dot
+            // Draw sub-hints (top-left Latin / top-right symbol) or subtle long-press dot
             drawKeyHint(canvas, rect, spec);
         }
     }
@@ -391,14 +408,32 @@ public final class NeoticaKeyboardView extends View {
     }
 
     private void drawKeyHint(Canvas canvas, RectF rect, KeySpec spec) {
+        boolean drewHint = false;
         if (spec.hint != null && spec.hint.length() > 0) {
             hintPaint.setColor(theme.textHint);
             hintPaint.setTextSize(Math.min(rect.height() * 0.22f, 9.5f * density));
             Paint.FontMetrics fm = hintPaint.getFontMetrics();
-            float x = rect.right - 3f * density;
             float y = rect.top - fm.ascent + 1.5f * density;
-            canvas.drawText(spec.hint, x, y, hintPaint);
-        } else if (shouldShowPopupDot(spec)) {
+            if (spec.hintOnLeft) {
+                hintPaint.setTextAlign(Paint.Align.LEFT);
+                canvas.drawText(spec.hint, rect.left + 3f * density, y, hintPaint);
+                hintPaint.setTextAlign(Paint.Align.RIGHT);
+            } else {
+                hintPaint.setTextAlign(Paint.Align.RIGHT);
+                canvas.drawText(spec.hint, rect.right - 3f * density, y, hintPaint);
+            }
+            drewHint = true;
+        }
+        if (longPressSymbolsEnabled && spec.symbolHint != null && spec.symbolHint.length() > 0) {
+            hintPaint.setColor(theme.textHint);
+            hintPaint.setTextSize(Math.min(rect.height() * 0.22f, 9.5f * density));
+            Paint.FontMetrics fm = hintPaint.getFontMetrics();
+            float y = rect.top - fm.ascent + 1.5f * density;
+            hintPaint.setTextAlign(Paint.Align.RIGHT);
+            canvas.drawText(spec.symbolHint, rect.right - 3f * density, y, hintPaint);
+            drewHint = true;
+        }
+        if (!drewHint && shouldShowPopupDot(spec)) {
             hintPaint.setColor(theme.textHint);
             float dotR = Math.max(1f, 1.15f * density);
             canvas.drawCircle(rect.right - 4.5f * density, rect.top + 4.5f * density, dotR, hintPaint);
@@ -406,7 +441,7 @@ public final class NeoticaKeyboardView extends View {
     }
 
     private boolean shouldShowPopupDot(KeySpec spec) {
-        if (!spec.hasPopups()) {
+        if (!spec.hasPopups() || spec.emojiComma) {
             return false;
         }
         if (spec.type == KeyboardLayouts.TYPE_CHAR) {
@@ -504,7 +539,10 @@ public final class NeoticaKeyboardView extends View {
         float cx = rect.centerX();
         float cy = rect.centerY();
         float r = Math.min(rect.width(), rect.height()) * 0.24f;
+        drawSmileyAt(canvas, cx, cy, r);
+    }
 
+    private void drawSmileyAt(Canvas canvas, float cx, float cy, float r) {
         iconPaint.setStyle(Paint.Style.STROKE);
         iconPaint.setStrokeWidth(Math.max(1.3f, 1.5f * density));
         iconPaint.setColor(theme.textSecondary);
@@ -520,6 +558,31 @@ public final class NeoticaKeyboardView extends View {
         iconPaint.setStyle(Paint.Style.STROKE);
         drawRect.set(cx - r * 0.48f, cy - r * 0.30f, cx + r * 0.48f, cy + r * 0.52f);
         canvas.drawArc(drawRect, 20f, 140f, false, iconPaint);
+    }
+
+    /** Gboard-style combined comma/emoji key: smiley above, comma glyph below. */
+    private void drawEmojiCommaIcon(Canvas canvas, RectF rect, KeySpec spec) {
+        float cx = rect.centerX();
+        float cy = rect.centerY() - rect.height() * 0.10f;
+        float r = Math.min(rect.width(), rect.height()) * 0.19f;
+        drawSmileyAt(canvas, cx, cy, r);
+
+        String label = (spec.label != null && spec.label.length() > 0) ? spec.label : ",";
+        RectF subRect = new RectF(
+                rect.left,
+                rect.centerY() + rect.height() * 0.10f,
+                rect.right,
+                rect.bottom - rect.height() * 0.04f);
+        if (FhltrGlyphRenderer.isFhltrLabel(label)) {
+            fhltrRenderer.drawLabel(canvas, subRect, label, theme.textSecondary, theme.textHint);
+        } else {
+            labelPaint.setColor(theme.textSecondary);
+            labelPaint.setTypeface(Typeface.DEFAULT_BOLD);
+            labelPaint.setTextSize(Math.min(rect.height() * 0.25f, 10.5f * density));
+            Paint.FontMetrics fm = labelPaint.getFontMetrics();
+            float baseline = subRect.centerY() - (fm.ascent + fm.descent) / 2f;
+            canvas.drawText(label, rect.centerX(), baseline, labelPaint);
+        }
     }
 
     private void drawSpacebarHint(Canvas canvas, RectF rect) {
@@ -580,7 +643,9 @@ public final class NeoticaKeyboardView extends View {
                 // Multi-touch rollover: commit the previously held key before switching
                 // to the newly pressed finger for responsive two-thumb typing.
                 if (pressedKey != null && !popupWindow.isShowingAlternates()) {
-                    commitKey(pressedKey);
+                    if (!deleteSwipeController.isActive()) {
+                        commitKey(pressedKey);
+                    }
                     clearPressedState();
                 }
                 activePointerId = MultiTouchCompat.getPointerId(event, actionIndex);
@@ -632,12 +697,38 @@ public final class NeoticaKeyboardView extends View {
     private void onPointerDown(float x, float y) {
         KeyBounds kb = findKeyAt(x, y);
         setPressedKey(kb, true);
+        if (kb != null && kb.spec.code == KeyboardLayouts.KEYCODE_DELETE) {
+            deleteSwipeController.reset();
+            deleteSwipeStartX = x;
+            deleteSwipeTracking = true;
+        }
     }
 
     private void onPointerMove(float x, float y) {
         if (popupWindow.isShowingAlternates()) {
             popupWindow.updateAlternateSelection(this, x);
             return;
+        }
+        if (deleteSwipeTracking && pressedKey != null
+                && pressedKey.spec.code == KeyboardLayouts.KEYCODE_DELETE) {
+            int additionalWords = deleteSwipeController.onDrag(x - deleteSwipeStartX);
+            if (deleteSwipeController.isActive()) {
+                handler.removeMessages(MSG_REPEAT_DELETE);
+                handler.removeMessages(MSG_LONG_PRESS);
+                repeatTriggered = true;
+                if (additionalWords > 0 && listener != null) {
+                    for (int i = 0; i < additionalWords; i++) {
+                        listener.onDeleteWord();
+                    }
+                }
+                invalidate();
+                return;
+            }
+            if (x < deleteSwipeStartX) {
+                // Stay anchored to Backspace while dragging left so slow swipes that briefly
+                // leave the keycap still reach the word-delete activation threshold.
+                return;
+            }
         }
         KeyBounds kb = findKeyAt(x, y);
         if (kb != pressedKey) {
@@ -651,14 +742,16 @@ public final class NeoticaKeyboardView extends View {
             String chosen = popupWindow.getSelectedAlternate();
             clearPressedState();
             if (origin != null && chosen != null && listener != null) {
-                boolean isEmojiKey = origin.spec.code == KeyboardLayouts.KEYCODE_EMOJI;
+                boolean isEmojiKey = origin.spec.code == KeyboardLayouts.KEYCODE_EMOJI
+                        || origin.spec.emojiComma;
                 boolean isSymbolsKey = origin.spec.code == KeyboardLayouts.KEYCODE_MODE_SYMBOLS;
                 if (KeyboardLayouts.POPUP_LABEL_SETTINGS.equals(chosen)
                         && (isEmojiKey || isSymbolsKey)) {
                     listener.onKey(KeyboardLayouts.KEYCODE_OPEN_SETTINGS, null);
                     return;
                 }
-                if (KeyboardLayouts.POPUP_LABEL_EMOJI.equals(chosen) && isSymbolsKey) {
+                if (KeyboardLayouts.POPUP_LABEL_EMOJI.equals(chosen)
+                        && (isSymbolsKey || origin.spec.emojiComma)) {
                     listener.onKey(KeyboardLayouts.KEYCODE_EMOJI, null);
                     return;
                 }
@@ -670,7 +763,7 @@ public final class NeoticaKeyboardView extends View {
         }
 
         KeyBounds target = pressedKey != null ? pressedKey : findKeyAt(x, y);
-        boolean alreadyRepeated = repeatTriggered;
+        boolean alreadyRepeated = repeatTriggered || deleteSwipeController.isActive();
         clearPressedState();
 
         if (target != null && !alreadyRepeated) {
@@ -682,6 +775,8 @@ public final class NeoticaKeyboardView extends View {
         handler.removeMessages(MSG_LONG_PRESS);
         handler.removeMessages(MSG_REPEAT_DELETE);
         repeatTriggered = false;
+        deleteSwipeTracking = false;
+        deleteSwipeController.reset();
         pressedKey = kb;
 
         if (kb == null) {
@@ -706,7 +801,7 @@ public final class NeoticaKeyboardView extends View {
             handler.sendEmptyMessageDelayed(MSG_REPEAT_DELETE, REPEAT_INITIAL_DELAY_MS);
         } else if (kb.spec.hasPopups()
                 && (kb.spec.type != KeyboardLayouts.TYPE_CHAR || longPressSymbolsEnabled)) {
-            handler.sendEmptyMessageDelayed(MSG_LONG_PRESS, LONG_PRESS_TIMEOUT_MS);
+            handler.sendEmptyMessageDelayed(MSG_LONG_PRESS, longPressDelayMs);
         }
         invalidate();
     }
@@ -752,6 +847,8 @@ public final class NeoticaKeyboardView extends View {
         handler.removeMessages(MSG_REPEAT_DELETE);
         pressedKey = null;
         repeatTriggered = false;
+        deleteSwipeTracking = false;
+        deleteSwipeController.reset();
         popupWindow.dismiss();
         invalidate();
     }

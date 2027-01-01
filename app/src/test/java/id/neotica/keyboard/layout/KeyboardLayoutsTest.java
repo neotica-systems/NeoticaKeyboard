@@ -13,6 +13,7 @@ import id.neotica.keyboard.layout.KeyboardLayouts.KeySpec;
 import id.neotica.keyboard.layout.KeyboardLayouts.KeyboardSpec;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -78,7 +79,8 @@ public class KeyboardLayoutsTest {
         assertEquals(10, topRow.keys.length);
         String expectedDigits = "1234567890";
         for (int i = 0; i < 10; i++) {
-            assertEquals(String.valueOf(expectedDigits.charAt(i)), topRow.keys[i].hint);
+            assertEquals(String.valueOf(expectedDigits.charAt(i)), topRow.keys[i].symbolHint);
+            assertEquals(null, topRow.keys[i].hint);
             assertNotNull(topRow.keys[i].popups);
             assertTrue(topRow.keys[i].popups.length >= 1);
         }
@@ -121,7 +123,93 @@ public class KeyboardLayoutsTest {
     }
 
     @Test
-    public void emojiKeyHasSettingsLongPressPopupAcrossModes() {
+    public void gboardSymbolPlacementOnQwertyLetterRows() {
+        KeyboardSpec spec = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5");
+        String[] row2 = {"@", "#", "$", "_", "&", "-", "+", "(", ")"};
+        String[] row2Letters = {"a", "s", "d", "f", "g", "h", "j", "k", "l"};
+        assertEquals(row2.length, spec.rows[1].keys.length);
+        for (int i = 0; i < row2.length; i++) {
+            KeySpec key = spec.rows[1].keys[i];
+            assertEquals(row2Letters[i], key.label);
+            assertEquals(row2[i], key.symbolHint);
+            assertNull(key.hint);
+            assertFalse(key.hintOnLeft);
+            assertNotNull(key.popups);
+            assertEquals(row2[i], key.popups[0]);
+        }
+
+        String[] row3 = {"*", "\"", "'", ":", ";", "!", "?"};
+        String[] row3Letters = {"z", "x", "c", "v", "b", "n", "m"};
+        // Row 3 has Shift at index 0 and Delete at the last index.
+        assertEquals(row3.length + 2, spec.rows[2].keys.length);
+        for (int i = 0; i < row3.length; i++) {
+            KeySpec key = spec.rows[2].keys[i + 1];
+            assertEquals(row3Letters[i], key.label);
+            assertEquals(row3[i], key.symbolHint);
+            assertNull(key.hint);
+            assertNotNull(key.popups);
+            assertEquals(row3[i], key.popups[0]);
+        }
+
+        // Existing accented variants follow the symbol.
+        KeySpec a = spec.rows[1].keys[0];
+        assertTrue(contains(a.popups, "\u00E1"));
+        KeySpec s = spec.rows[1].keys[1];
+        assertTrue(contains(s.popups, "\u00DF"));
+        KeySpec c = spec.rows[2].keys[3];
+        assertTrue(contains(c.popups, "\u00E7"));
+        KeySpec n = spec.rows[2].keys[6];
+        assertTrue(contains(n.popups, "\u00F1"));
+        KeySpec z = spec.rows[2].keys[1];
+        assertTrue(contains(z.popups, "\u017E"));
+        KeySpec e = spec.rows[0].keys[2];
+        assertEquals("3", e.symbolHint);
+        assertEquals("3", e.popups[0]);
+        assertTrue(contains(e.popups, "\u00E9"));
+    }
+
+    @Test
+    public void fhltrKeysGetGboardSymbolHintsAndTopLeftLatinHints() {
+        KeyboardSpec fhltr = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5");
+        KeySpec q = fhltr.rows[0].keys[0];
+        assertEquals("q", q.hint);
+        assertTrue(q.hintOnLeft);
+        assertEquals("1", q.symbolHint);
+        assertEquals("1", q.popups[0]);
+
+        KeySpec a = fhltr.rows[1].keys[0];
+        assertEquals("a", a.hint);
+        assertTrue(a.hintOnLeft);
+        assertEquals("@", a.symbolHint);
+        assertEquals("@", a.popups[0]);
+
+        KeySpec g = fhltr.rows[1].keys[4];
+        assertEquals("&", g.symbolHint);
+        assertEquals("&", g.popups[0]);
+        assertEquals(2, g.popups.length);
+
+        String[] row3 = {"*", "\"", "'", ":", ";", "!", "?"};
+        for (int i = 0; i < row3.length; i++) {
+            KeySpec key = fhltr.rows[2].keys[i + 1];
+            assertEquals(row3[i], key.symbolHint);
+            assertEquals(row3[i], key.popups[0]);
+        }
+
+        // Latin hints can be disabled independently while symbol hints remain.
+        KeyboardSpec noLatin = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                true, true, false, false);
+        assertNull(noLatin.rows[0].keys[0].hint);
+        assertTrue(noLatin.rows[0].keys[0].hintOnLeft);
+        assertEquals("1", noLatin.rows[0].keys[0].symbolHint);
+        assertNull(noLatin.rows[1].keys[0].hint);
+        assertEquals("@", noLatin.rows[1].keys[0].symbolHint);
+    }
+
+    @Test
+    public void emojiCommaCombinedKeyAcrossLayouts() {
         KeyboardSpec[] specs = new KeyboardSpec[]{
                 KeyboardLayouts.build(KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true),
                 KeyboardLayouts.build(KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", false),
@@ -129,11 +217,40 @@ public class KeyboardLayoutsTest {
                 KeyboardLayouts.build(KeyboardLayouts.MODE_SYMBOLS_1, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true),
         };
         for (int i = 0; i < specs.length; i++) {
-            KeySpec emoji = findByCode(specs[i], KeyboardLayouts.KEYCODE_EMOJI);
-            assertNotNull("Expected emoji key in mode " + specs[i].mode, emoji);
-            assertTrue("Expected long-press popups on emoji key", emoji.hasPopups());
-            assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, emoji.popups[0]);
+            assertNull("No standalone emoji key in mode " + specs[i].mode,
+                    findByCode(specs[i], KeyboardLayouts.KEYCODE_EMOJI));
+            KeySpec combined = findEmojiComma(specs[i]);
+            assertNotNull("Expected combined comma/emoji key in mode " + specs[i].mode, combined);
+            assertTrue(combined.emojiComma);
+            assertTrue(combined.hasPopups());
+            assertEquals(2, combined.popups.length);
+            assertEquals(KeyboardLayouts.POPUP_LABEL_EMOJI, combined.popups[0]);
+            assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, combined.popups[1]);
+            assertEquals(KeyboardLayouts.TYPE_MODIFIER, combined.type);
         }
+
+        // FH-LTR combined key commits the FH comma glyph on tap.
+        KeyboardSpec fhltr = specs[2];
+        KeySpec fhCombined = findEmojiComma(fhltr);
+        assertEquals(FhltrGlyphs.P_COMMA, fhCombined.code);
+        assertEquals(String.valueOf((char) FhltrGlyphs.P_COMMA), fhCombined.label);
+
+        // Standard QWERTY / symbols combined key commits an ASCII comma on tap.
+        assertEquals(',', findEmojiComma(specs[0]).code);
+        assertEquals(",", findEmojiComma(specs[0]).label);
+        assertEquals(',', findEmojiComma(specs[3]).code);
+
+        // QWERTY bottom row (normal, no FH, emoji enabled) has 5 keys in Gboard order.
+        assertEquals(5, specs[1].rows[3].keys.length);
+        assertEquals(KeyboardLayouts.KEYCODE_MODE_SYMBOLS, specs[1].rows[3].keys[0].code);
+        assertTrue(specs[1].rows[3].keys[1].emojiComma);
+        assertEquals(KeyboardLayouts.KEYCODE_SPACE, specs[1].rows[3].keys[2].code);
+        assertEquals('.', specs[1].rows[3].keys[3].code);
+        assertEquals(KeyboardLayouts.KEYCODE_ENTER, specs[1].rows[3].keys[4].code);
+
+        // FH-LTR bottom row with emoji enabled is also merged.
+        assertEquals(6, fhltr.rows[3].keys.length);
+        assertTrue(fhltr.rows[3].keys[2].emojiComma);
     }
 
     @Test
@@ -195,14 +312,49 @@ public class KeyboardLayoutsTest {
                 true, false, false);
         assertNull(findByCode(symbolsPage, KeyboardLayouts.KEYCODE_EMOJI));
 
-        // With the dedicated emoji key enabled, ?123 keeps its normal tap-only behaviour.
+        // With the emoji key enabled, the combined comma/emoji key owns Emoji + Settings and
+        // ?123 keeps its normal tap-only behaviour.
         KeyboardSpec withEmoji = KeyboardLayouts.build(
                 KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
                 true, true, false);
-        assertNotNull(findByCode(withEmoji, KeyboardLayouts.KEYCODE_EMOJI));
+        KeySpec combined = findEmojiComma(withEmoji);
+        assertNotNull(combined);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EMOJI, combined.popups[0]);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, combined.popups[1]);
         KeySpec plainSymbols = findByCode(withEmoji, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
         assertNotNull(plainSymbols);
         assertTrue(!plainSymbols.hasPopups());
+
+        // With the emoji key disabled, the comma key is plain and ?123 keeps Emoji + Settings.
+        KeySpec hiddenComma = findByCode(qwerty, ',');
+        assertNotNull(hiddenComma);
+        assertFalse(hiddenComma.emojiComma);
+        assertFalse(contains(hiddenComma.popups, KeyboardLayouts.POPUP_LABEL_EMOJI));
+        assertFalse(contains(hiddenComma.popups, KeyboardLayouts.POPUP_LABEL_SETTINGS));
+    }
+
+    private static KeySpec findEmojiComma(KeyboardSpec spec) {
+        for (int r = 0; r < spec.rows.length; r++) {
+            KeySpec[] keys = spec.rows[r].keys;
+            for (int c = 0; c < keys.length; c++) {
+                if (keys[c].emojiComma) {
+                    return keys[c];
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean contains(String[] items, String value) {
+        if (items == null) {
+            return false;
+        }
+        for (int i = 0; i < items.length; i++) {
+            if (value.equals(items[i])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static KeySpec findByCode(KeyboardSpec spec, int code) {

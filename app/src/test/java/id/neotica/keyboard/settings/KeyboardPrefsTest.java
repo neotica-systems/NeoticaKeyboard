@@ -28,4 +28,15 @@ public class KeyboardPrefsTest {
                 new int[]{0x1F600, 0x2764},
                 KeyboardPrefs.parseRecentEmojis("1F600, nothex, , 2764, 1F600"));
     }
+
+    @Test
+    public void clampsLongPressDelayToSupportedRange() {
+        assertEquals(KeyboardPrefs.MIN_LONG_PRESS_DELAY_MS,
+                KeyboardPrefs.clampLongPressDelayMs(10));
+        assertEquals(KeyboardPrefs.MAX_LONG_PRESS_DELAY_MS,
+                KeyboardPrefs.clampLongPressDelayMs(2000));
+        assertEquals(380, KeyboardPrefs.clampLongPressDelayMs(
+                KeyboardPrefs.DEFAULT_LONG_PRESS_DELAY_MS));
+        assertEquals(250, KeyboardPrefs.clampLongPressDelayMs(250));
+    }
 }

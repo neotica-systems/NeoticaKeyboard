@@ -91,4 +91,44 @@ public class TextDeletionHelperTest {
 
         verify(ic, times(2)).sendKeyEvent(any(KeyEvent.class));
     }
+
+    @Test
+    public void computeWordDeleteLength_handlesWordsWhitespaceAndPunctuation() {
+        assertEquals(5, TextDeletionHelper.computeWordDeleteLength("hello"));
+        assertEquals(5, TextDeletionHelper.computeWordDeleteLength("hello world"));
+        assertEquals(8, TextDeletionHelper.computeWordDeleteLength("hello world   "));
+        assertEquals(3, TextDeletionHelper.computeWordDeleteLength("   "));
+        assertEquals(5, TextDeletionHelper.computeWordDeleteLength("hi don't"));
+        assertEquals(7, TextDeletionHelper.computeWordDeleteLength("foo-bar"));
+        assertEquals(5, TextDeletionHelper.computeWordDeleteLength("line1\nline2"));
+        assertEquals(0, TextDeletionHelper.computeWordDeleteLength(null));
+        assertEquals(0, TextDeletionHelper.computeWordDeleteLength(""));
+    }
+
+    @Test
+    public void computeWordDeleteLength_keepsAstralEmojiWhole() {
+        String grinning = new String(Character.toChars(0x1F600));
+        assertEquals(2, TextDeletionHelper.computeWordDeleteLength("hi " + grinning));
+        assertEquals(3, TextDeletionHelper.computeWordDeleteLength("hi " + grinning + " "));
+    }
+
+    @Test
+    public void deletePreviousWord_deletesWordViaInputConnection() {
+        InputConnection ic = mock(InputConnection.class);
+        when(ic.getTextBeforeCursor(128, 0)).thenReturn("hello world");
+
+        TextDeletionHelper.deletePreviousWord(ic);
+
+        verify(ic).deleteSurroundingText(5, 0);
+    }
+
+    @Test
+    public void deletePreviousWord_fallsBackToDeleteWhenEmpty() {
+        InputConnection ic = mock(InputConnection.class);
+        when(ic.getTextBeforeCursor(128, 0)).thenReturn("");
+
+        TextDeletionHelper.deletePreviousWord(ic);
+
+        verify(ic, times(2)).sendKeyEvent(any(KeyEvent.class));
+    }
 }

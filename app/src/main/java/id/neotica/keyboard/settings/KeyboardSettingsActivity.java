@@ -10,6 +10,7 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,6 +18,7 @@ import java.util.Locale;
 
 import id.neotica.keyboard.BuildConfig;
 import id.neotica.keyboard.R;
+import id.neotica.keyboard.view.KeyboardTheme;
 
 /**
  * Lightweight settings screen for Neotica Keyboard, launched from
@@ -38,10 +40,13 @@ public final class KeyboardSettingsActivity extends Activity {
     private CheckBox numberRowBox;
     private CheckBox numberRowPasswordsBox;
     private CheckBox emojiKeyBox;
+    private CheckBox fhltrLatinHintsBox;
     private CheckBox doubleSpaceBox;
     private CheckBox autoSpaceBox;
     private CheckBox longPressSymbolsBox;
     private CheckBox autoSwitchApostropheBox;
+    private SeekBar longPressDelaySeekBar;
+    private TextView longPressDelayValueView;
     private float density;
 
     @Override
@@ -101,9 +106,17 @@ public final class KeyboardSettingsActivity extends Activity {
         themeCard.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                String next = prefs.isLightTheme()
-                        ? KeyboardPrefs.THEME_INDIGO
-                        : KeyboardPrefs.THEME_LIGHT;
+                String current = getEffectiveTheme();
+                String next;
+                if (KeyboardPrefs.THEME_INDIGO.equals(current)) {
+                    next = KeyboardPrefs.THEME_LIGHT;
+                } else if (KeyboardPrefs.THEME_LIGHT.equals(current)) {
+                    next = KeyboardTheme.isDynamicSupported(KeyboardSettingsActivity.this)
+                            ? KeyboardPrefs.THEME_MATERIAL_YOU
+                            : KeyboardPrefs.THEME_INDIGO;
+                } else {
+                    next = KeyboardPrefs.THEME_INDIGO;
+                }
                 prefs.setTheme(next);
                 themeValueView.setText(getThemeLabel());
             }
@@ -213,6 +226,17 @@ public final class KeyboardSettingsActivity extends Activity {
                         prefs.setEmojiKeyEnabled(checked);
                     }
                 });
+        fhltrLatinHintsBox = addToggleRow(
+                root,
+                getString(R.string.pref_fhltr_latin_hints_title),
+                getString(R.string.pref_fhltr_latin_hints_summary),
+                prefs.isFhltrLatinHintsEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setFhltrLatinHintsEnabled(checked);
+                    }
+                });
 
         // Feedback section
         addSectionHeader(root, getString(R.string.settings_section_feedback));
@@ -274,6 +298,40 @@ public final class KeyboardSettingsActivity extends Activity {
                         prefs.setAutoSwitchAfterApostropheEnabled(checked);
                     }
                 });
+
+        // Long-press delay slider (applies to symbol, emoji, and settings long-press popups)
+        LinearLayout delayRow = createCardRow();
+        LinearLayout delayTextCol = createTextColumn();
+        delayTextCol.addView(createRowTitle(getString(R.string.pref_long_press_delay_title)));
+        longPressDelayValueView = createRowSummary(getString(
+                R.string.pref_long_press_delay_value, prefs.getLongPressDelayMs()));
+        delayTextCol.addView(longPressDelayValueView);
+        delayRow.addView(delayTextCol);
+        longPressDelaySeekBar = new SeekBar(this);
+        longPressDelaySeekBar.setMax(
+                KeyboardPrefs.MAX_LONG_PRESS_DELAY_MS - KeyboardPrefs.MIN_LONG_PRESS_DELAY_MS);
+        longPressDelaySeekBar.setProgress(
+                prefs.getLongPressDelayMs() - KeyboardPrefs.MIN_LONG_PRESS_DELAY_MS);
+        longPressDelaySeekBar.setFocusable(false);
+        longPressDelaySeekBar.setMinimumWidth(dp(110));
+        longPressDelaySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int delay = KeyboardPrefs.MIN_LONG_PRESS_DELAY_MS + progress;
+                prefs.setLongPressDelayMs(delay);
+                longPressDelayValueView.setText(getString(
+                        R.string.pref_long_press_delay_value, prefs.getLongPressDelayMs()));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        delayRow.addView(longPressDelaySeekBar, new LinearLayout.LayoutParams(
+                dp(120), LinearLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(delayRow, cardLayoutParams());
 
         // Check for updates via HoloMarket External Intent API
         LinearLayout updateCard = createCardRow();
@@ -356,12 +414,27 @@ public final class KeyboardSettingsActivity extends Activity {
             numberRowBox.setChecked(prefs.isNumberRowEnabled());
             numberRowPasswordsBox.setChecked(prefs.isNumberRowForPasswordsEnabled());
             emojiKeyBox.setChecked(prefs.isEmojiKeyEnabled());
+            fhltrLatinHintsBox.setChecked(prefs.isFhltrLatinHintsEnabled());
             vibrateBox.setChecked(prefs.isVibrateOnKeypressEnabled());
             doubleSpaceBox.setChecked(prefs.isDoubleSpacePeriodEnabled());
             autoSpaceBox.setChecked(prefs.isAutoSpacePunctuationEnabled());
             longPressSymbolsBox.setChecked(prefs.isTouchAndHoldSymbolsEnabled());
             autoSwitchApostropheBox.setChecked(prefs.isAutoSwitchAfterApostropheEnabled());
+            longPressDelaySeekBar.setProgress(
+                    prefs.getLongPressDelayMs() - KeyboardPrefs.MIN_LONG_PRESS_DELAY_MS);
+            longPressDelayValueView.setText(getString(
+                    R.string.pref_long_press_delay_value, prefs.getLongPressDelayMs()));
         }
+    }
+
+    /** Stored theme, falling back to Indigo when Material You is unsupported on this device. */
+    private String getEffectiveTheme() {
+        String stored = prefs.getTheme();
+        if (KeyboardPrefs.THEME_MATERIAL_YOU.equals(stored)
+                && !KeyboardTheme.isDynamicSupported(this)) {
+            return KeyboardPrefs.THEME_INDIGO;
+        }
+        return stored;
     }
 
     private void addSectionHeader(LinearLayout parent, String title) {
@@ -375,9 +448,14 @@ public final class KeyboardSettingsActivity extends Activity {
     }
 
     private String getThemeLabel() {
-        return prefs.isLightTheme()
-                ? getString(R.string.pref_theme_light)
-                : getString(R.string.pref_theme_indigo);
+        String theme = getEffectiveTheme();
+        if (KeyboardPrefs.THEME_LIGHT.equals(theme)) {
+            return getString(R.string.pref_theme_light);
+        }
+        if (KeyboardPrefs.THEME_MATERIAL_YOU.equals(theme)) {
+            return getString(R.string.pref_theme_material_you);
+        }
+        return getString(R.string.pref_theme_indigo);
     }
 
     private interface ToggleCallback {
