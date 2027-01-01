@@ -39,4 +39,13 @@ public class KeyboardPrefsTest {
                 KeyboardPrefs.DEFAULT_LONG_PRESS_DELAY_MS));
         assertEquals(250, KeyboardPrefs.clampLongPressDelayMs(250));
     }
+
+    @Test
+    public void clampsEmojiSkinToneToSupportedRange() {
+        assertEquals(KeyboardPrefs.MIN_EMOJI_SKIN_TONE, KeyboardPrefs.clampEmojiSkinTone(-3));
+        assertEquals(KeyboardPrefs.MAX_EMOJI_SKIN_TONE, KeyboardPrefs.clampEmojiSkinTone(99));
+        assertEquals(KeyboardPrefs.DEFAULT_EMOJI_SKIN_TONE,
+                KeyboardPrefs.clampEmojiSkinTone(KeyboardPrefs.DEFAULT_EMOJI_SKIN_TONE));
+        assertEquals(3, KeyboardPrefs.clampEmojiSkinTone(3));
+    }
 }

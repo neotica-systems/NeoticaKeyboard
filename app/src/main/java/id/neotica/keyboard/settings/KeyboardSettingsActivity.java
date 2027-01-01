@@ -18,6 +18,8 @@ import java.util.Locale;
 
 import id.neotica.keyboard.BuildConfig;
 import id.neotica.keyboard.R;
+import id.neotica.keyboard.input.EmojiSkinToneSupport;
+import id.neotica.keyboard.layout.EmojiSkinTones;
 import id.neotica.keyboard.view.KeyboardTheme;
 
 /**
@@ -41,6 +43,7 @@ public final class KeyboardSettingsActivity extends Activity {
     private CheckBox numberRowPasswordsBox;
     private CheckBox emojiKeyBox;
     private CheckBox fhltrLatinHintsBox;
+    private TextView emojiSkinToneValueView;
     private CheckBox doubleSpaceBox;
     private CheckBox autoSpaceBox;
     private CheckBox longPressSymbolsBox;
@@ -237,6 +240,31 @@ public final class KeyboardSettingsActivity extends Activity {
                         prefs.setFhltrLatinHintsEnabled(checked);
                     }
                 });
+        if (EmojiSkinToneSupport.isSupported(this)) {
+            LinearLayout skinToneCard = createCardRow();
+            LinearLayout skinToneTextCol = createTextColumn();
+            skinToneTextCol.addView(createRowTitle(getString(R.string.pref_emoji_skin_tone_title)));
+            emojiSkinToneValueView = createRowSummary(getSkinToneLabel());
+            skinToneTextCol.addView(emojiSkinToneValueView);
+            skinToneCard.addView(skinToneTextCol);
+
+            TextView skinToneChip = new TextView(this);
+            skinToneChip.setText("\u21C4");
+            skinToneChip.setTextColor(getResources().getColor(R.color.neotica_accent_hi));
+            skinToneChip.setTextSize(18f);
+            skinToneChip.setPadding(dp(10), 0, dp(4), 0);
+            skinToneCard.addView(skinToneChip);
+
+            skinToneCard.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    int next = (prefs.getEmojiSkinTone() + 1) % EmojiSkinTones.TONE_COUNT;
+                    prefs.setEmojiSkinTone(next);
+                    emojiSkinToneValueView.setText(getSkinToneLabel());
+                }
+            });
+            root.addView(skinToneCard, cardLayoutParams());
+        }
 
         // Feedback section
         addSectionHeader(root, getString(R.string.settings_section_feedback));
@@ -415,6 +443,9 @@ public final class KeyboardSettingsActivity extends Activity {
             numberRowPasswordsBox.setChecked(prefs.isNumberRowForPasswordsEnabled());
             emojiKeyBox.setChecked(prefs.isEmojiKeyEnabled());
             fhltrLatinHintsBox.setChecked(prefs.isFhltrLatinHintsEnabled());
+            if (emojiSkinToneValueView != null) {
+                emojiSkinToneValueView.setText(getSkinToneLabel());
+            }
             vibrateBox.setChecked(prefs.isVibrateOnKeypressEnabled());
             doubleSpaceBox.setChecked(prefs.isDoubleSpacePeriodEnabled());
             autoSpaceBox.setChecked(prefs.isAutoSpacePunctuationEnabled());
@@ -445,6 +476,23 @@ public final class KeyboardSettingsActivity extends Activity {
         header.setTypeface(Typeface.DEFAULT_BOLD);
         header.setPadding(dp(4), dp(10), 0, dp(6));
         parent.addView(header);
+    }
+
+    private String getSkinToneLabel() {
+        switch (prefs.getEmojiSkinTone()) {
+            case 1:
+                return getString(R.string.skin_tone_light);
+            case 2:
+                return getString(R.string.skin_tone_medium_light);
+            case 3:
+                return getString(R.string.skin_tone_medium);
+            case 4:
+                return getString(R.string.skin_tone_medium_dark);
+            case 5:
+                return getString(R.string.skin_tone_dark);
+            default:
+                return getString(R.string.skin_tone_default);
+        }
     }
 
     private String getThemeLabel() {

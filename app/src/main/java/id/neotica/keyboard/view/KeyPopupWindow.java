@@ -84,12 +84,25 @@ public final class KeyPopupWindow {
 
     /** Shows a horizontal strip of long-press alternate characters above the pressed key. */
     public void showAlternates(View anchor, RectF keyRect, String[] items) {
+        showAlternates(anchor, keyRect, items, 0, false);
+    }
+
+    /**
+     * Shows a horizontal strip of long-press alternates with an optional pre-selected item and
+     * emoji rendering mode (larger, regular-weight glyphs for color/mono emoji).
+     */
+    public void showAlternates(
+            View anchor,
+            RectF keyRect,
+            String[] items,
+            int initialSelectedIndex,
+            boolean emojiMode) {
         if (anchor == null || anchor.getWindowToken() == null || items == null || items.length == 0) {
             return;
         }
         showingAlternates = true;
         alternates = items;
-        selectedIndex = 0;
+        selectedIndex = Math.max(0, Math.min(initialSelectedIndex, items.length - 1));
 
         int maxItemLen = 1;
         for (int i = 0; i < items.length; i++) {
@@ -123,8 +136,13 @@ public final class KeyPopupWindow {
         int y = anchorLoc[1] + (int) keyRect.top - h - dp(6);
 
         popupScreenX = x + pad;
-        contentView.configureAlternates(items, selectedIndex, cellWidthPx, pad, w, h);
+        contentView.configureAlternates(
+                items, selectedIndex, cellWidthPx, pad, w, h, emojiMode);
         showOrUpdate(anchor, x, y, w, h);
+    }
+
+    public int getSelectedIndex() {
+        return selectedIndex;
     }
 
     /** Updates highlighted alternate index as the user drags horizontally in anchor-local X. */
@@ -195,6 +213,7 @@ public final class KeyPopupWindow {
         private int selectedIndex = 0;
         private int cellW = 1;
         private int pad = 0;
+        private boolean emojiMode = false;
 
         PopupContentView(Context context, float density) {
             super(context);
@@ -229,12 +248,14 @@ public final class KeyPopupWindow {
             invalidate();
         }
 
-        void configureAlternates(String[] items, int selectedIndex, int cellW, int pad, int w, int h) {
+        void configureAlternates(
+                String[] items, int selectedIndex, int cellW, int pad, int w, int h, boolean emojiMode) {
             this.multiMode = true;
             this.items = items;
             this.selectedIndex = selectedIndex;
             this.cellW = cellW;
             this.pad = pad;
+            this.emojiMode = emojiMode;
             setMinimumWidth(w);
             setMinimumHeight(h);
             invalidate();
@@ -280,7 +301,13 @@ public final class KeyPopupWindow {
                     if (FhltrGlyphRenderer.isFhltrLabel(item)) {
                         fhltrRenderer.drawLabel(canvas, cellRect, item, theme.textPrimary, theme.textHint);
                     } else {
-                        textPaint.setTextSize(item.length() > 1 ? 13f * density : 17f * density);
+                        if (emojiMode) {
+                            textPaint.setTypeface(Typeface.DEFAULT);
+                            textPaint.setTextSize(Math.min(cellW, h - pad * 2f) * 0.62f);
+                        } else {
+                            textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+                            textPaint.setTextSize(item.length() > 1 ? 13f * density : 17f * density);
+                        }
                         Paint.FontMetrics fm = textPaint.getFontMetrics();
                         float baseline = (h - fm.ascent - fm.descent) / 2f;
                         canvas.drawText(item, (left + right) / 2f, baseline, textPaint);

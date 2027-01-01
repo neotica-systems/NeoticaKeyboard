@@ -14,11 +14,12 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
+import id.neotica.keyboard.input.EmojiSkinToneSupport;
 import id.neotica.keyboard.input.FhltrComposer;
 import id.neotica.keyboard.input.ShiftStateController;
 import id.neotica.keyboard.input.TextDeletionHelper;
 import id.neotica.keyboard.input.TextInputRules;
-import id.neotica.keyboard.layout.EmojiCatalog;
+import id.neotica.keyboard.layout.EmojiSkinTones;
 import id.neotica.keyboard.layout.FhltrGlyphs;
 import id.neotica.keyboard.layout.KeyboardLayouts;
 import id.neotica.keyboard.settings.KeyboardPrefs;
@@ -70,6 +71,8 @@ public final class NeoticaImeService extends InputMethodService
     private boolean doubleSpacePeriodEnabled = true;
     private boolean autoSpacePunctuationEnabled = false;
     private boolean autoSwitchApostropheEnabled = true;
+    private boolean skinToneSupported = false;
+    private int emojiSkinTone = KeyboardPrefs.DEFAULT_EMOJI_SKIN_TONE;
     private long longPressDelayMs = KeyboardPrefs.DEFAULT_LONG_PRESS_DELAY_MS;
     private long lastSpacePressTime = 0L;
 
@@ -116,7 +119,6 @@ public final class NeoticaImeService extends InputMethodService
         currentVariant = KeyboardLayouts.resolveVariantForInputType(currentInputType);
         if (resolvedMode == KeyboardLayouts.MODE_QWERTY
                 && currentVariant == KeyboardLayouts.VARIANT_NORMAL
-                && fhltrEnabled
                 && activeScriptMode == KeyboardLayouts.MODE_FHLTR) {
             currentMode = KeyboardLayouts.MODE_FHLTR;
         } else {
@@ -132,10 +134,6 @@ public final class NeoticaImeService extends InputMethodService
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         reloadPreferences();
-        if (!fhltrEnabled && currentMode == KeyboardLayouts.MODE_FHLTR) {
-            activeScriptMode = KeyboardLayouts.MODE_QWERTY;
-            currentMode = KeyboardLayouts.MODE_QWERTY;
-        }
         showKeyboardPanel();
         applyCurrentLayout();
         updateAutoCapitalization();
@@ -145,10 +143,6 @@ public final class NeoticaImeService extends InputMethodService
     public void onWindowShown() {
         super.onWindowShown();
         reloadPreferences();
-        if (!fhltrEnabled && currentMode == KeyboardLayouts.MODE_FHLTR) {
-            activeScriptMode = KeyboardLayouts.MODE_QWERTY;
-            currentMode = KeyboardLayouts.MODE_QWERTY;
-        }
         applyCurrentLayout();
     }
 
@@ -160,6 +154,7 @@ public final class NeoticaImeService extends InputMethodService
         }
         if (emojiPickerView != null) {
             emojiPickerView.stopRepeats();
+            emojiPickerView.dismissPopups();
         }
     }
 
@@ -216,6 +211,8 @@ public final class NeoticaImeService extends InputMethodService
         autoSpacePunctuationEnabled = prefs.isAutoSpacePunctuationEnabled();
         autoSwitchApostropheEnabled = prefs.isAutoSwitchAfterApostropheEnabled();
         longPressDelayMs = prefs.getLongPressDelayMs();
+        skinToneSupported = EmojiSkinToneSupport.isSupported(this);
+        emojiSkinTone = KeyboardPrefs.clampEmojiSkinTone(prefs.getEmojiSkinTone());
 
         if (keyboardView != null) {
             keyboardView.setTheme(theme);
@@ -226,6 +223,8 @@ public final class NeoticaImeService extends InputMethodService
         if (emojiPickerView != null) {
             emojiPickerView.setTheme(theme);
             emojiPickerView.setRecentEmojis(prefs.getRecentEmojis());
+            emojiPickerView.setLongPressDelayMs(longPressDelayMs);
+            emojiPickerView.setSkinToneState(skinToneSupported, emojiSkinTone);
         }
     }
 
@@ -250,6 +249,18 @@ public final class NeoticaImeService extends InputMethodService
         }
         boolean showNumberRow = TextInputRules.shouldShowNumberRow(
                 numberRowEnabled, numberRowForPasswordsEnabled, currentInputType);
+        String scriptPopupLabel = null;
+        if (!fhltrEnabled) {
+            if (currentMode == KeyboardLayouts.MODE_FHLTR) {
+                scriptPopupLabel = KeyboardLayouts.POPUP_LABEL_EN;
+            } else if (TextInputRules.isSymbolsMode(currentMode)) {
+                scriptPopupLabel = (activeScriptMode == KeyboardLayouts.MODE_FHLTR)
+                        ? KeyboardLayouts.POPUP_LABEL_EN
+                        : KeyboardLayouts.POPUP_LABEL_FH;
+            } else {
+                scriptPopupLabel = KeyboardLayouts.POPUP_LABEL_FH;
+            }
+        }
         keyboardView.setKeyboardSpec(
                 KeyboardLayouts.build(
                         currentMode,
@@ -258,7 +269,8 @@ public final class NeoticaImeService extends InputMethodService
                         fhltrEnabled,
                         emojiKeyEnabled,
                         showNumberRow,
-                        fhltrLatinHintsEnabled));
+                        fhltrLatinHintsEnabled,
+                        scriptPopupLabel));
         keyboardView.setShiftState(shiftController.getState());
         if (emojiPickerView != null) {
             emojiPickerView.setTargetHeightPx(keyboardView.computeDesiredHeightPx());
@@ -269,6 +281,7 @@ public final class NeoticaImeService extends InputMethodService
         emojiVisible = false;
         if (emojiPickerView != null) {
             emojiPickerView.stopRepeats();
+            emojiPickerView.dismissPopups();
             emojiPickerView.setVisibility(View.GONE);
         }
         if (keyboardView != null) {
@@ -416,10 +429,16 @@ public final class NeoticaImeService extends InputMethodService
                 return;
 
             case KeyboardLayouts.KEYCODE_SWITCH_SCRIPT:
-                if (currentMode == KeyboardLayouts.MODE_FHLTR) {
+                if (KeyboardLayouts.POPUP_LABEL_EN.equals(label)) {
                     activeScriptMode = KeyboardLayouts.MODE_QWERTY;
                     currentMode = KeyboardLayouts.MODE_QWERTY;
-                } else if (fhltrEnabled) {
+                } else if (KeyboardLayouts.POPUP_LABEL_FH.equals(label)) {
+                    activeScriptMode = KeyboardLayouts.MODE_FHLTR;
+                    currentMode = KeyboardLayouts.MODE_FHLTR;
+                } else if (currentMode == KeyboardLayouts.MODE_FHLTR) {
+                    activeScriptMode = KeyboardLayouts.MODE_QWERTY;
+                    currentMode = KeyboardLayouts.MODE_QWERTY;
+                } else {
                     activeScriptMode = KeyboardLayouts.MODE_FHLTR;
                     currentMode = KeyboardLayouts.MODE_FHLTR;
                 }
@@ -584,7 +603,7 @@ public final class NeoticaImeService extends InputMethodService
     }
 
     private void switchToLetterMode() {
-        currentMode = (fhltrEnabled && activeScriptMode == KeyboardLayouts.MODE_FHLTR)
+        currentMode = (activeScriptMode == KeyboardLayouts.MODE_FHLTR)
                 ? KeyboardLayouts.MODE_FHLTR
                 : KeyboardLayouts.MODE_QWERTY;
         shiftController.reset();
@@ -613,17 +632,24 @@ public final class NeoticaImeService extends InputMethodService
     }
 
     @Override
-    public void onEmojiSelected(int codePoint) {
+    public void onEmojiSelected(int codePoint, int skinToneIndex) {
         lastSpacePressTime = 0L;
         playClickSound(0);
+        boolean toneCapable = skinToneSupported && EmojiSkinTones.supportsSkinTones(codePoint);
+        int tone = toneCapable ? KeyboardPrefs.clampEmojiSkinTone(skinToneIndex) : 0;
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
-            ic.commitText(EmojiCatalog.toEmojiString(codePoint), 1);
+            ic.commitText(EmojiSkinTones.getEmoji(codePoint, tone), 1);
         }
         if (prefs != null) {
             prefs.recordRecentEmoji(codePoint);
+            if (toneCapable) {
+                prefs.setEmojiSkinTone(tone);
+                emojiSkinTone = tone;
+            }
             if (emojiPickerView != null) {
                 emojiPickerView.setRecentEmojis(prefs.getRecentEmojis());
+                emojiPickerView.setSkinToneState(skinToneSupported, emojiSkinTone);
             }
         }
     }

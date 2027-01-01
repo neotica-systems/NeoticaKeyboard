@@ -42,6 +42,10 @@ public final class KeyboardLayouts {
     public static final String POPUP_LABEL_SETTINGS = "Settings";
     /** Label shown in the ?123 key's long-press popup to open the Emoji panel (emoji key hidden). */
     public static final String POPUP_LABEL_EMOJI = "Emoji";
+    /** Popup label to switch to FH-LTR when the standalone FH/EN switcher key is hidden. */
+    public static final String POPUP_LABEL_FH = "FH";
+    /** Popup label to switch back to QWERTY when the standalone FH/EN switcher key is hidden. */
+    public static final String POPUP_LABEL_EN = "EN";
 
     // Key visual types
     public static final int TYPE_CHAR = 0;
@@ -231,7 +235,7 @@ public final class KeyboardLayouts {
 
     /** Builds the {@link KeyboardSpec} for the given mode, variant, and Enter label. */
     public static KeyboardSpec build(int mode, int variant, String enterLabel) {
-        return build(mode, variant, enterLabel, false, true, false, true);
+        return build(mode, variant, enterLabel, false, true, false, true, null);
     }
 
     /**
@@ -239,7 +243,7 @@ public final class KeyboardLayouts {
      * FH-LTR script toggle key on the QWERTY bottom row.
      */
     public static KeyboardSpec build(int mode, int variant, String enterLabel, boolean fhltrEnabled) {
-        return build(mode, variant, enterLabel, fhltrEnabled, true, false, true);
+        return build(mode, variant, enterLabel, fhltrEnabled, true, false, true, null);
     }
 
     /**
@@ -254,7 +258,7 @@ public final class KeyboardLayouts {
             boolean emojiKeyEnabled,
             boolean showNumberRow) {
         return build(mode, variant, enterLabel, fhltrEnabled, emojiKeyEnabled,
-                showNumberRow, true);
+                showNumberRow, true, null);
     }
 
     /**
@@ -269,21 +273,41 @@ public final class KeyboardLayouts {
             boolean emojiKeyEnabled,
             boolean showNumberRow,
             boolean fhltrLatinHints) {
+        return build(mode, variant, enterLabel, fhltrEnabled, emojiKeyEnabled,
+                showNumberRow, fhltrLatinHints, null);
+    }
+
+    /**
+     * Builds the {@link KeyboardSpec} with all layout options plus an optional script-switch
+     * popup label ({@link #POPUP_LABEL_FH} or {@link #POPUP_LABEL_EN}) injected into emoji/?123
+     * long-press popups when the standalone FH/EN switcher key is hidden.
+     */
+    public static KeyboardSpec build(
+            int mode,
+            int variant,
+            String enterLabel,
+            boolean fhltrEnabled,
+            boolean emojiKeyEnabled,
+            boolean showNumberRow,
+            boolean fhltrLatinHints,
+            String scriptPopupLabel) {
         String resolvedEnter = (enterLabel == null || enterLabel.length() == 0) ? "\u21B5" : enterLabel;
         switch (mode) {
             case MODE_SYMBOLS_1:
-                return buildSymbols1(resolvedEnter, emojiKeyEnabled);
+                return buildSymbols1(resolvedEnter, emojiKeyEnabled, scriptPopupLabel);
             case MODE_SYMBOLS_2:
-                return buildSymbols2(resolvedEnter, emojiKeyEnabled);
+                return buildSymbols2(resolvedEnter, emojiKeyEnabled, scriptPopupLabel);
             case MODE_NUMBER:
                 return buildNumpad(resolvedEnter);
             case MODE_PHONE:
                 return buildPhone(resolvedEnter);
             case MODE_FHLTR:
-                return buildFhltr(resolvedEnter, emojiKeyEnabled, showNumberRow, fhltrLatinHints);
+                return buildFhltr(resolvedEnter, emojiKeyEnabled, showNumberRow,
+                        fhltrLatinHints, fhltrEnabled, scriptPopupLabel);
             case MODE_QWERTY:
             default:
-                return buildQwerty(variant, resolvedEnter, fhltrEnabled, emojiKeyEnabled, showNumberRow);
+                return buildQwerty(variant, resolvedEnter, fhltrEnabled, emojiKeyEnabled,
+                        showNumberRow, scriptPopupLabel);
         }
     }
 
@@ -292,7 +316,8 @@ public final class KeyboardLayouts {
             String enterLabel,
             boolean fhltrEnabled,
             boolean emojiKeyEnabled,
-            boolean showNumberRow) {
+            boolean showNumberRow,
+            String scriptPopupLabel) {
         // Gboard-style symbol placement: digits on row 1, @ # $ _ & - + ( ) on row 2,
         // * " ' : ; ! ? on row 3. Symbols are the top-right hint and first long-press item,
         // with accented Latin variants preserved after them.
@@ -336,7 +361,7 @@ public final class KeyboardLayouts {
         KeyRow row4;
         if (variant == VARIANT_EMAIL) {
             row4 = new KeyRow(new KeySpec[]{
-                    symbolsKey(1.4f, emojiKeyEnabled),
+                    symbolsKey(1.4f, emojiKeyEnabled, scriptPopupLabel),
                     sym('@', null, chars("._-"), 1.0f),
                     space(3.3f),
                     sym('.', null, chars("_-,"), 1.0f),
@@ -345,7 +370,7 @@ public final class KeyboardLayouts {
             }, 0f);
         } else if (variant == VARIANT_URL) {
             row4 = new KeyRow(new KeySpec[]{
-                    symbolsKey(1.4f, emojiKeyEnabled),
+                    symbolsKey(1.4f, emojiKeyEnabled, scriptPopupLabel),
                     sym('/', null, chars(":?&="), 1.0f),
                     space(3.3f),
                     sym('.', null, chars("-_~"), 1.0f),
@@ -356,16 +381,16 @@ public final class KeyboardLayouts {
             if (emojiKeyEnabled) {
                 // Gboard-style merged comma/emoji key beside the spacebar.
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.3f, true),
+                        symbolsKey(1.3f, true, scriptPopupLabel),
                         mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
-                        emojiCommaKey(',', ",", 1.2f),
+                        emojiCommaKey(',', ",", 1.2f, scriptPopupLabel),
                         space(4.1f),
                         sym('.', null, chars("?!,'\"-:/"), 0.9f),
                         action(KEYCODE_ENTER, enterLabel, 1.5f),
                 }, 0f);
             } else {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.3f, false),
+                        symbolsKey(1.3f, false, scriptPopupLabel),
                         mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
                         sym(',', null, chars(";:"), 0.9f),
                         space(4.4f),
@@ -376,15 +401,15 @@ public final class KeyboardLayouts {
         } else {
             if (emojiKeyEnabled) {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.4f, true),
-                        emojiCommaKey(',', ",", 1.3f),
+                        symbolsKey(1.4f, true, scriptPopupLabel),
+                        emojiCommaKey(',', ",", 1.3f, scriptPopupLabel),
                         space(4.7f),
                         sym('.', null, chars("?!,'\"-:/"), 1.0f),
                         action(KEYCODE_ENTER, enterLabel, 1.6f),
                 }, 0f);
             } else {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.4f, false),
+                        symbolsKey(1.4f, false, scriptPopupLabel),
                         sym(',', null, chars(";:"), 1.0f),
                         space(5.0f),
                         sym('.', null, chars("?!,'\"-:/"), 1.0f),
@@ -411,7 +436,9 @@ public final class KeyboardLayouts {
             String enterLabel,
             boolean emojiKeyEnabled,
             boolean showNumberRow,
-            boolean fhltrLatinHints) {
+            boolean fhltrLatinHints,
+            boolean showScriptKey,
+            String scriptPopupLabel) {
         String ngStr = fhltrStr(FhltrGlyphs.C_NG);
 
         KeyRow row1 = new KeyRow(new KeySpec[]{
@@ -458,26 +485,49 @@ public final class KeyboardLayouts {
 
         KeyRow row4;
         if (emojiKeyEnabled) {
-            row4 = new KeyRow(new KeySpec[]{
-                    symbolsKey(1.3f, true),
-                    mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
-                    emojiCommaKey(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), 1.2f),
-                    space(4.1f),
-                    new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
-                            new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
-                    action(KEYCODE_ENTER, enterLabel, 1.5f),
-            }, 0f);
+            if (showScriptKey) {
+                row4 = new KeyRow(new KeySpec[]{
+                        symbolsKey(1.3f, true, scriptPopupLabel),
+                        mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
+                        emojiCommaKey(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), 1.2f, scriptPopupLabel),
+                        space(4.1f),
+                        new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
+                                new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
+                        action(KEYCODE_ENTER, enterLabel, 1.5f),
+                }, 0f);
+            } else {
+                row4 = new KeyRow(new KeySpec[]{
+                        symbolsKey(1.3f, true, scriptPopupLabel),
+                        emojiCommaKey(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), 1.2f, scriptPopupLabel),
+                        space(5.1f),
+                        new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
+                                new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
+                        action(KEYCODE_ENTER, enterLabel, 1.5f),
+                }, 0f);
+            }
         } else {
-            row4 = new KeyRow(new KeySpec[]{
-                    symbolsKey(1.3f, false),
-                    mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
-                    new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
-                            new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
-                    space(4.4f),
-                    new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
-                            new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
-                    action(KEYCODE_ENTER, enterLabel, 1.5f),
-            }, 0f);
+            if (showScriptKey) {
+                row4 = new KeyRow(new KeySpec[]{
+                        symbolsKey(1.3f, false, scriptPopupLabel),
+                        mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
+                        new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
+                                new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
+                        space(4.4f),
+                        new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
+                                new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
+                        action(KEYCODE_ENTER, enterLabel, 1.5f),
+                }, 0f);
+            } else {
+                row4 = new KeyRow(new KeySpec[]{
+                        symbolsKey(1.3f, false, scriptPopupLabel),
+                        new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
+                                new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
+                        space(5.4f),
+                        new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
+                                new String[]{".", "?", "!", ":"}, null, 0.9f, TYPE_CHAR, false),
+                        action(KEYCODE_ENTER, enterLabel, 1.5f),
+                }, 0f);
+            }
         }
 
         KeyboardSpec spec = showNumberRow
@@ -516,20 +566,32 @@ public final class KeyboardLayouts {
     }
 
     /** Combined Gboard-style comma/emoji key: tap commits the comma, long-press opens Emoji/Settings. */
-    private static KeySpec emojiCommaKey(int code, String label, float weight) {
+    private static KeySpec emojiCommaKey(int code, String label, float weight, String scriptPopupLabel) {
+        String[] popups = scriptPopupLabel == null
+                ? new String[]{POPUP_LABEL_EMOJI, POPUP_LABEL_SETTINGS}
+                : new String[]{POPUP_LABEL_EMOJI, scriptPopupLabel, POPUP_LABEL_SETTINGS};
         return new KeySpec(code, label, null, null, false, null,
-                new String[]{POPUP_LABEL_EMOJI, POPUP_LABEL_SETTINGS},
-                null, weight, TYPE_MODIFIER, false, true);
+                popups, null, weight, TYPE_MODIFIER, false, true);
     }
 
-    /** ?123 key; when the dedicated emoji key is hidden, its long-press offers Emoji + Settings. */
-    private static KeySpec symbolsKey(float weight, boolean emojiKeyEnabled) {
+    /**
+     * ?123 key; when the dedicated emoji key is hidden, its long-press offers Emoji + Settings.
+     * When the standalone FH/EN switcher is hidden, the script-switch label is injected into the
+     * popup (either alongside Emoji + Settings, or as the sole popup when the emoji key is shown).
+     */
+    private static KeySpec symbolsKey(float weight, boolean emojiKeyEnabled, String scriptPopupLabel) {
         if (emojiKeyEnabled) {
-            return mod(KEYCODE_MODE_SYMBOLS, "?123", weight, false);
+            if (scriptPopupLabel == null) {
+                return mod(KEYCODE_MODE_SYMBOLS, "?123", weight, false);
+            }
+            return new KeySpec(KEYCODE_MODE_SYMBOLS, "?123", null, null,
+                    new String[]{scriptPopupLabel}, null, weight, TYPE_MODIFIER, false);
         }
+        String[] popups = scriptPopupLabel == null
+                ? new String[]{POPUP_LABEL_EMOJI, POPUP_LABEL_SETTINGS}
+                : new String[]{POPUP_LABEL_EMOJI, scriptPopupLabel, POPUP_LABEL_SETTINGS};
         return new KeySpec(KEYCODE_MODE_SYMBOLS, "?123", null, null,
-                new String[]{POPUP_LABEL_EMOJI, POPUP_LABEL_SETTINGS}, null,
-                weight, TYPE_MODIFIER, false);
+                popups, null, weight, TYPE_MODIFIER, false);
     }
 
     /** Dedicated digit row inserted above the letter rows when the number-row option is on. */
@@ -562,7 +624,8 @@ public final class KeyboardLayouts {
         return String.valueOf((char) codePoint);
     }
 
-    private static KeyboardSpec buildSymbols1(String enterLabel, boolean emojiKeyEnabled) {
+    private static KeyboardSpec buildSymbols1(
+            String enterLabel, boolean emojiKeyEnabled, String scriptPopupLabel) {
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 sym('1', null, chars("\u00B9\u00BD\u2153\u00BC"), 1f),
                 sym('2', null, chars("\u00B2\u2154"), 1f),
@@ -605,7 +668,7 @@ public final class KeyboardLayouts {
         if (emojiKeyEnabled) {
             row4 = new KeyRow(new KeySpec[]{
                     mod(KEYCODE_MODE_ALPHA, "ABC", 1.4f, false),
-                    emojiCommaKey(',', ",", 1.3f),
+                    emojiCommaKey(',', ",", 1.3f, scriptPopupLabel),
                     space(4.7f),
                     sym('.', null, chars("\u2026"), 1.0f),
                     action(KEYCODE_ENTER, enterLabel, 1.6f),
@@ -623,7 +686,8 @@ public final class KeyboardLayouts {
         return new KeyboardSpec(MODE_SYMBOLS_1, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
     }
 
-    private static KeyboardSpec buildSymbols2(String enterLabel, boolean emojiKeyEnabled) {
+    private static KeyboardSpec buildSymbols2(
+            String enterLabel, boolean emojiKeyEnabled, String scriptPopupLabel) {
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 sym('~', null, null, 1f),
                 sym('`', null, null, 1f),
@@ -652,7 +716,7 @@ public final class KeyboardLayouts {
         }, 0f);
 
         KeyRow row3 = new KeyRow(new KeySpec[]{
-                symbolsKey(1.5f, emojiKeyEnabled),
+                symbolsKey(1.5f, emojiKeyEnabled, scriptPopupLabel),
                 sym('=', null, chars("\u2260\u2248"), 1f),
                 sym('{', null, null, 1f),
                 sym('}', null, null, 1f),

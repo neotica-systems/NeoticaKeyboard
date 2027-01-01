@@ -18,6 +18,7 @@ import android.widget.ScrollView;
 
 import id.neotica.keyboard.R;
 import id.neotica.keyboard.layout.EmojiCatalog;
+import id.neotica.keyboard.layout.EmojiSkinTones;
 
 /**
  * Categorized single-codepoint Emoji 17.0 picker matching NeoticaKeyboardView's height.
@@ -29,7 +30,7 @@ import id.neotica.keyboard.layout.EmojiCatalog;
 public final class EmojiPickerView extends LinearLayout {
 
     public interface OnEmojiActionListener {
-        void onEmojiSelected(int codePoint);
+        void onEmojiSelected(int codePoint, int skinToneIndex);
         void onBackspace();
         void onBackToKeyboard();
     }
@@ -92,6 +93,18 @@ public final class EmojiPickerView extends LinearLayout {
         tabBar.setTheme(this.theme);
         gridView.setTheme(this.theme);
         bottomBar.setTheme(this.theme);
+    }
+
+    public void setSkinToneState(boolean supported, int preferredTone) {
+        gridView.setSkinToneState(supported, preferredTone);
+    }
+
+    public void setLongPressDelayMs(long delayMs) {
+        gridView.setLongPressDelayMs(delayMs);
+    }
+
+    public void dismissPopups() {
+        gridView.cancelSkinLongPress();
     }
 
     public void setRecentEmojis(int[] recents) {
@@ -230,11 +243,30 @@ public final class EmojiPickerView extends LinearLayout {
         private float downY = 0f;
         private boolean moved = false;
 
+        private static final int MSG_SKIN_LONG_PRESS = 1;
+        private static final long DEFAULT_LONG_PRESS_DELAY_MS = 380L;
+        private final KeyPopupWindow tonePopup;
+        private boolean skinToneSupported = false;
+        private int preferredSkinTone = EmojiSkinTones.TONE_DEFAULT;
+        private long longPressDelayMs = DEFAULT_LONG_PRESS_DELAY_MS;
+        private int longPressCellIndex = -1;
+        private int popupBaseIndex = -1;
+        private boolean tonePopupShowing = false;
+        private final Handler longPressHandler = new Handler() {
+            @Override
+            public void handleMessage(Message msg) {
+                if (msg.what == MSG_SKIN_LONG_PRESS) {
+                    onSkinLongPress();
+                }
+            }
+        };
+
         EmojiGridCanvasView(Context context, float density) {
             super(context);
             this.density = density;
             this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
             this.emptyText = context.getString(R.string.emoji_recents_empty);
+            this.tonePopup = new KeyPopupWindow(context);
             emojiPaint.setTextAlign(Paint.Align.CENTER);
             emptyPaint.setTextAlign(Paint.Align.CENTER);
             emptyPaint.setTextSize(13f * density);
@@ -245,10 +277,67 @@ public final class EmojiPickerView extends LinearLayout {
             emojiPaint.setColor(theme.textPrimary);
             pressedPaint.setColor(theme.keyCharPressed);
             emptyPaint.setColor(theme.textHint);
+            tonePopup.setTheme(theme);
+            invalidate();
+        }
+
+        void setSkinToneState(boolean supported, int preferredTone) {
+            this.skinToneSupported = supported;
+            this.preferredSkinTone = EmojiSkinTones.clampTone(preferredTone);
+            cancelSkinLongPress();
+            invalidate();
+        }
+
+        void setLongPressDelayMs(long delayMs) {
+            this.longPressDelayMs = Math.max(100L, delayMs);
+        }
+
+        void cancelSkinLongPress() {
+            longPressHandler.removeMessages(MSG_SKIN_LONG_PRESS);
+            if (tonePopupShowing) {
+                tonePopup.dismiss();
+            }
+            tonePopupShowing = false;
+            popupBaseIndex = -1;
+            longPressCellIndex = -1;
+        }
+
+        private int effectiveToneForBase(int baseCodePoint) {
+            if (skinToneSupported && EmojiSkinTones.supportsSkinTones(baseCodePoint)) {
+                return preferredSkinTone;
+            }
+            return EmojiSkinTones.TONE_DEFAULT;
+        }
+
+        private void onSkinLongPress() {
+            if (!skinToneSupported || longPressCellIndex < 0 || longPressCellIndex >= emojis.length) {
+                return;
+            }
+            int base = emojis[longPressCellIndex];
+            if (!EmojiSkinTones.supportsSkinTones(base)) {
+                return;
+            }
+            int width = getWidth();
+            if (width <= 0 || columns <= 0 || cellSizePx <= 0) {
+                return;
+            }
+            int col = longPressCellIndex % columns;
+            int row = longPressCellIndex / columns;
+            float cellW = (float) width / columns;
+            cellRect.set(col * cellW, row * cellSizePx, (col + 1) * cellW, (row + 1) * cellSizePx);
+            String[] items = new String[EmojiSkinTones.TONE_COUNT];
+            for (int t = 0; t < EmojiSkinTones.TONE_COUNT; t++) {
+                items[t] = EmojiSkinTones.getEmoji(base, t);
+            }
+            popupBaseIndex = longPressCellIndex;
+            pressedIndex = -1;
+            tonePopup.showAlternates(this, cellRect, items, preferredSkinTone, true);
+            tonePopupShowing = true;
             invalidate();
         }
 
         void setEmojis(int[] emojis, boolean isRecentsTab) {
+            cancelSkinLongPress();
             this.emojis = emojis != null ? emojis : new int[0];
             this.isRecentsTab = isRecentsTab;
             this.pressedIndex = -1;
@@ -308,7 +397,10 @@ public final class EmojiPickerView extends LinearLayout {
                         cellRect.set(left + pad, top + pad, left + cellW - pad, top + cellH - pad);
                         canvas.drawRoundRect(cellRect, radius, radius, pressedPaint);
                     }
-                    String s = EmojiCatalog.toEmojiString(emojis[idx]);
+                    int base = emojis[idx];
+                    String s = skinToneSupported
+                            ? EmojiSkinTones.getEmoji(base, effectiveToneForBase(base))
+                            : EmojiCatalog.toEmojiString(base);
                     canvas.drawText(s, left + cellW / 2f, top + cellH / 2f + textCenterOffset, emojiPaint);
                 }
             }
@@ -327,12 +419,23 @@ public final class EmojiPickerView extends LinearLayout {
                 downX = x;
                 downY = y;
                 moved = false;
+                cancelSkinLongPress();
                 pressedIndex = hitTest(x, y);
+                if (skinToneSupported && pressedIndex >= 0 && pressedIndex < emojis.length
+                        && EmojiSkinTones.supportsSkinTones(emojis[pressedIndex])) {
+                    longPressCellIndex = pressedIndex;
+                    longPressHandler.sendEmptyMessageDelayed(MSG_SKIN_LONG_PRESS, longPressDelayMs);
+                }
                 invalidate();
                 return true;
             } else if (action == MotionEvent.ACTION_MOVE) {
+                if (tonePopupShowing) {
+                    tonePopup.updateAlternateSelection(this, x);
+                    return true;
+                }
                 if (Math.abs(x - downX) > touchSlop || Math.abs(y - downY) > touchSlop) {
                     moved = true;
+                    longPressHandler.removeMessages(MSG_SKIN_LONG_PRESS);
                     if (pressedIndex != -1) {
                         pressedIndex = -1;
                         invalidate();
@@ -340,14 +443,29 @@ public final class EmojiPickerView extends LinearLayout {
                 }
                 return true;
             } else if (action == MotionEvent.ACTION_UP) {
+                if (tonePopupShowing) {
+                    int selectedTone = tonePopup.getSelectedIndex();
+                    int baseIndex = popupBaseIndex;
+                    cancelSkinLongPress();
+                    pressedIndex = -1;
+                    invalidate();
+                    if (listener != null && baseIndex >= 0 && baseIndex < emojis.length) {
+                        listener.onEmojiSelected(emojis[baseIndex], selectedTone);
+                    }
+                    return true;
+                }
+                longPressHandler.removeMessages(MSG_SKIN_LONG_PRESS);
+                longPressCellIndex = -1;
                 int idx = moved ? -1 : pressedIndex;
                 pressedIndex = -1;
                 invalidate();
                 if (idx >= 0 && idx < emojis.length && listener != null) {
-                    listener.onEmojiSelected(emojis[idx]);
+                    int base = emojis[idx];
+                    listener.onEmojiSelected(base, effectiveToneForBase(base));
                 }
                 return true;
             } else if (action == MotionEvent.ACTION_CANCEL) {
+                cancelSkinLongPress();
                 pressedIndex = -1;
                 invalidate();
                 return true;
