@@ -73,47 +73,84 @@ public class FhltrComposerTest {
     }
 
     @Test
-    public void standaloneVowelsAtWordStartOrAfterSpaceUseStandaloneForms() {
+    public void wordInitialVowelsEmitFullSizeGlyphs() {
         assertFalse(FhltrComposer.isCombinableContext(""));
         assertFalse(FhltrComposer.isCombinableContext(" "));
-        assertFalse(FhltrComposer.isCombinableContext(String.valueOf((char) FhltrGlyphs.V_E)));
+        assertFalse(FhltrComposer.isCombinableContext(String.valueOf((char) FhltrGlyphs.P_PERIOD)));
 
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_A_INIT),
+                FhltrComposer.composeKey(FhltrGlyphs.V_A, false, "").textToCommit);
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_I_INIT),
+                FhltrComposer.composeKey(FhltrGlyphs.V_I, false, "").textToCommit);
         assertEquals(String.valueOf((char) FhltrGlyphs.S_U_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_U, false, "").textToCommit);
-        assertEquals(String.valueOf((char) FhltrGlyphs.S_E_FULL),
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_E_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_E, false, " ").textToCommit);
-        assertEquals(String.valueOf((char) FhltrGlyphs.S_CARRIER),
-                FhltrComposer.composeKey(FhltrGlyphs.V_O, false, String.valueOf((char) FhltrGlyphs.V_E)).textToCommit);
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_O_INIT),
+                FhltrComposer.composeKey(FhltrGlyphs.V_O, false,
+                        String.valueOf((char) FhltrGlyphs.P_PERIOD)).textToCommit);
+    }
 
-        // Floating marks for standalone a and i
-        assertEquals(String.valueOf((char) FhltrGlyphs.V_A),
-                FhltrComposer.composeKey(FhltrGlyphs.V_A, false, "").textToCommit);
+    @Test
+    public void secondVowelAfterInitialVowelUsesCombiningMark() {
+        String afterInitA = String.valueOf((char) FhltrGlyphs.S_A_INIT);
+        String afterInitI = String.valueOf((char) FhltrGlyphs.S_I_INIT);
+        String afterInitO = String.valueOf((char) FhltrGlyphs.S_O_INIT);
+        assertTrue(FhltrComposer.isCombinableContext(afterInitA));
+        assertTrue(FhltrComposer.isCombinableContext(afterInitI));
+        assertTrue(FhltrComposer.isCombinableContext(afterInitO));
+
+        // A second vowel after initial A/U/E/O stacks directly above (combining mark).
         assertEquals(String.valueOf((char) FhltrGlyphs.V_I),
-                FhltrComposer.composeKey(FhltrGlyphs.V_I, false, "").textToCommit);
+                FhltrComposer.composeKey(FhltrGlyphs.V_I, false, afterInitA).textToCommit);
+        assertEquals(String.valueOf((char) FhltrGlyphs.V_E),
+                FhltrComposer.composeKey(FhltrGlyphs.V_E, false, afterInitA).textToCommit);
+        assertEquals(String.valueOf((char) FhltrGlyphs.V_U),
+                FhltrComposer.composeKey(FhltrGlyphs.V_U, false, afterInitO).textToCommit);
+
+        // After initial I the following vowel occupies the top-right floating mark slot
+        // (still emitted as the combining vowel glyph).
+        assertEquals(String.valueOf((char) FhltrGlyphs.V_A),
+                FhltrComposer.composeKey(FhltrGlyphs.V_A, false, afterInitI).textToCommit);
+    }
+
+    @Test
+    public void midWordHiatusUsesFloatingMark() {
+        String afterMark = String.valueOf((char) FhltrGlyphs.V_E);
+        assertTrue(FhltrComposer.isCombinableContext(afterMark));
+        assertEquals(String.valueOf((char) FhltrGlyphs.V_O),
+                FhltrComposer.composeKey(FhltrGlyphs.V_O, false, afterMark).textToCommit);
+        assertEquals(String.valueOf((char) FhltrGlyphs.V_A),
+                FhltrComposer.composeKey(FhltrGlyphs.V_A, false,
+                        String.valueOf((char) FhltrGlyphs.V_I)).textToCommit);
     }
 
     @Test
     public void shiftOverridesSmartVowelContext() {
         String afterB = String.valueOf((char) FhltrGlyphs.C_B);
 
-        // Shift after consonant forces standalone full form for u/e/o
+        // Shift after consonant forces the full-size word-initial glyph
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_A_INIT),
+                FhltrComposer.composeKey(FhltrGlyphs.V_A, true, afterB).textToCommit);
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_I_INIT),
+                FhltrComposer.composeKey(FhltrGlyphs.V_I, true, afterB).textToCommit);
         assertEquals(String.valueOf((char) FhltrGlyphs.S_U_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_U, true, afterB).textToCommit);
-        assertEquals(String.valueOf((char) FhltrGlyphs.S_E_FULL),
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_E_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_E, true, afterB).textToCommit);
-        assertEquals(String.valueOf((char) FhltrGlyphs.S_CARRIER),
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_O_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_O, true, afterB).textToCommit);
 
-        // Shift at word start forces combining form for u/e/o and carrier+mark for a/i
+        // Shift at word start forces the combining/floating mark
+        assertEquals(String.valueOf((char) FhltrGlyphs.V_A),
+                FhltrComposer.composeKey(FhltrGlyphs.V_A, true, "").textToCommit);
+        assertEquals(String.valueOf((char) FhltrGlyphs.V_I),
+                FhltrComposer.composeKey(FhltrGlyphs.V_I, true, "").textToCommit);
         assertEquals(String.valueOf((char) FhltrGlyphs.V_U),
                 FhltrComposer.composeKey(FhltrGlyphs.V_U, true, "").textToCommit);
         assertEquals(String.valueOf((char) FhltrGlyphs.V_E),
                 FhltrComposer.composeKey(FhltrGlyphs.V_E, true, "").textToCommit);
         assertEquals(String.valueOf((char) FhltrGlyphs.V_O),
                 FhltrComposer.composeKey(FhltrGlyphs.V_O, true, "").textToCommit);
-        assertEquals(new String(new char[]{(char) FhltrGlyphs.S_CARRIER, (char) FhltrGlyphs.V_A}),
-                FhltrComposer.composeKey(FhltrGlyphs.V_A, true, "").textToCommit);
-        assertEquals(new String(new char[]{(char) FhltrGlyphs.S_CARRIER, (char) FhltrGlyphs.V_I}),
-                FhltrComposer.composeKey(FhltrGlyphs.V_I, true, "").textToCommit);
     }
 }

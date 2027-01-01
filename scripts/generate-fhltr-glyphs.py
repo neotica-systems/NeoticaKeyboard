@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate FhltrGlyphs.java from neotica-systems/fh-ltr's fh_ltr_2016_spec.json.
 
-Emits all 32 canonical FH-LTR 2016 PUA constants (U+E000..U+E041) and compact
+Emits all 34 canonical FH-LTR 2016 PUA constants (U+E000..U+E041) and compact
 integer stroke polylines (in 0..100 viewBox coordinates) so NeoticaKeyboardView
 and KeyPopupWindow can render crisp Canvas vector keycaps at any DPI with zero
 dependency on system fonts.
@@ -139,10 +139,13 @@ def generate_java(spec):
         "    }",
         "",
         "    public static boolean isConsonantBase(int codePoint) {",
-        "        if (codePoint == S_CARRIER) {",
-        "            return true;",
-        "        }",
         "        return codePoint >= C_B && codePoint <= C_Z && isFhltrCodePoint(codePoint);",
+        "    }",
+        "",
+        "    /** Word-initial full-size vowel glyphs (A/I/U/E/O). */",
+        "    public static boolean isInitialVowel(int codePoint) {",
+        "        return codePoint == S_A_INIT || codePoint == S_I_INIT || codePoint == S_U_INIT",
+        "                || codePoint == S_E_INIT || codePoint == S_O_INIT;",
         "    }",
         "",
         "    /** Returns stroke polylines for a valid FH-LTR PUA codepoint, or null if unmapped. */",

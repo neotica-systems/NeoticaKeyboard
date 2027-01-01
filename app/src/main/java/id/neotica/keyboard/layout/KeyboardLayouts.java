@@ -308,36 +308,34 @@ public final class KeyboardLayouts {
     }
 
     /**
-     * QWERTY-mapped FH-LTR 2016 abugida layout.
+     * QWERTY-mapped FH-LTR 2016 abugida layout (spec v0.2.0).
      * Each key renders its canonical FH-LTR vector glyph with a Latin sub-hint in the
-     * top-right corner; Shift toggles standalone vowels / direct NG, and long-press offers
-     * alternate forms and top-row digits.
+     * top-right corner; Shift toggles word-initial full vowel glyphs / combining marks and
+     * direct NG, and long-press offers alternate forms and top-row digits.
      */
     private static KeyboardSpec buildFhltr(String enterLabel) {
-        String sCarrierA = fhltrSeq(FhltrGlyphs.S_CARRIER, FhltrGlyphs.V_A);
-        String sCarrierI = fhltrSeq(FhltrGlyphs.S_CARRIER, FhltrGlyphs.V_I);
         String ngStr = fhltrStr(FhltrGlyphs.C_NG);
 
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 fhltrKey(FhltrGlyphs.C_Q, null, "q", new String[]{"1"}),
                 fhltrKey(FhltrGlyphs.C_W, null, "w", new String[]{"2"}),
-                fhltrKey(FhltrGlyphs.V_E, fhltrStr(FhltrGlyphs.S_E_FULL), "e",
-                        new String[]{fhltrStr(FhltrGlyphs.V_E), fhltrStr(FhltrGlyphs.S_E_FULL), "3"}),
+                fhltrKey(FhltrGlyphs.V_E, fhltrStr(FhltrGlyphs.S_E_INIT), "e",
+                        new String[]{fhltrStr(FhltrGlyphs.V_E), fhltrStr(FhltrGlyphs.S_E_INIT), "3"}),
                 fhltrKey(FhltrGlyphs.C_R, null, "r", new String[]{"4"}),
                 fhltrKey(FhltrGlyphs.C_T, null, "t", new String[]{"5"}),
                 fhltrKey(FhltrGlyphs.C_Y, null, "y", new String[]{"6"}),
                 fhltrKey(FhltrGlyphs.V_U, fhltrStr(FhltrGlyphs.S_U_INIT), "u",
                         new String[]{fhltrStr(FhltrGlyphs.V_U), fhltrStr(FhltrGlyphs.S_U_INIT), "7"}),
-                fhltrKey(FhltrGlyphs.V_I, sCarrierI, "i",
-                        new String[]{fhltrStr(FhltrGlyphs.V_I), sCarrierI, "8"}),
-                fhltrKey(FhltrGlyphs.V_O, fhltrStr(FhltrGlyphs.S_CARRIER), "o",
-                        new String[]{fhltrStr(FhltrGlyphs.V_O), fhltrStr(FhltrGlyphs.S_CARRIER), "9"}),
+                fhltrKey(FhltrGlyphs.V_I, fhltrStr(FhltrGlyphs.S_I_INIT), "i",
+                        new String[]{fhltrStr(FhltrGlyphs.V_I), fhltrStr(FhltrGlyphs.S_I_INIT), "8"}),
+                fhltrKey(FhltrGlyphs.V_O, fhltrStr(FhltrGlyphs.S_O_INIT), "o",
+                        new String[]{fhltrStr(FhltrGlyphs.V_O), fhltrStr(FhltrGlyphs.S_O_INIT), "9"}),
                 fhltrKey(FhltrGlyphs.C_P, null, "p", new String[]{"0"}),
         }, 0f);
 
         KeyRow row2 = new KeyRow(new KeySpec[]{
-                fhltrKey(FhltrGlyphs.V_A, sCarrierA, "a",
-                        new String[]{fhltrStr(FhltrGlyphs.V_A), sCarrierA}),
+                fhltrKey(FhltrGlyphs.V_A, fhltrStr(FhltrGlyphs.S_A_INIT), "a",
+                        new String[]{fhltrStr(FhltrGlyphs.V_A), fhltrStr(FhltrGlyphs.S_A_INIT)}),
                 fhltrKey(FhltrGlyphs.C_S, null, "s", null),
                 fhltrKey(FhltrGlyphs.C_D, null, "d", null),
                 fhltrKey(FhltrGlyphs.C_F, null, "f", null),
@@ -387,10 +385,6 @@ public final class KeyboardLayouts {
 
     private static String fhltrStr(int codePoint) {
         return String.valueOf((char) codePoint);
-    }
-
-    private static String fhltrSeq(int first, int second) {
-        return new String(new char[]{(char) first, (char) second});
     }
 
     private static KeyboardSpec buildSymbols1(String enterLabel) {
