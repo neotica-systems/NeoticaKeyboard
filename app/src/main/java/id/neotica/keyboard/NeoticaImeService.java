@@ -6,6 +6,7 @@ import android.content.res.Configuration;
 import android.inputmethodservice.InputMethodService;
 import android.media.AudioManager;
 import android.os.SystemClock;
+import android.os.Vibrator;
 import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.View;
@@ -16,6 +17,7 @@ import android.widget.FrameLayout;
 import id.neotica.keyboard.input.FhltrComposer;
 import id.neotica.keyboard.input.ShiftStateController;
 import id.neotica.keyboard.input.TextDeletionHelper;
+import id.neotica.keyboard.input.TextInputRules;
 import id.neotica.keyboard.layout.EmojiCatalog;
 import id.neotica.keyboard.layout.FhltrGlyphs;
 import id.neotica.keyboard.layout.KeyboardLayouts;
@@ -43,6 +45,7 @@ public final class NeoticaImeService extends InputMethodService
 
     private KeyboardPrefs prefs;
     private AudioManager audioManager;
+    private Vibrator vibrator;
     private final ShiftStateController shiftController = new ShiftStateController();
 
     private FrameLayout rootContainer;
@@ -59,7 +62,16 @@ public final class NeoticaImeService extends InputMethodService
 
     private boolean autoCapEnabled = true;
     private boolean soundEnabled = false;
+    private boolean vibrateEnabled = true;
+    private int vibrateDurationMs = KeyboardPrefs.DEFAULT_VIBRATE_MS;
     private boolean fhltrEnabled = true;
+    private boolean emojiKeyEnabled = true;
+    private boolean numberRowEnabled = false;
+    private boolean numberRowForPasswordsEnabled = false;
+    private boolean doubleSpacePeriodEnabled = true;
+    private boolean autoSpacePunctuationEnabled = false;
+    private boolean autoSwitchApostropheEnabled = true;
+    private long lastSpacePressTime = 0L;
 
     @Override
     public void onCreate() {
@@ -69,6 +81,11 @@ public final class NeoticaImeService extends InputMethodService
             audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         } catch (RuntimeException ignored) {
             audioManager = null;
+        }
+        try {
+            vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        } catch (RuntimeException ignored) {
+            vibrator = null;
         }
     }
 
@@ -112,6 +129,7 @@ public final class NeoticaImeService extends InputMethodService
         }
         currentEnterLabel = KeyboardLayouts.resolveEnterLabel(currentImeOptions);
         emojiVisible = false;
+        lastSpacePressTime = 0L;
         shiftController.reset();
     }
 
@@ -191,11 +209,20 @@ public final class NeoticaImeService extends InputMethodService
         KeyboardTheme theme = KeyboardTheme.forLight(prefs.isLightTheme());
         autoCapEnabled = prefs.isAutoCapEnabled();
         soundEnabled = prefs.isSoundOnKeypressEnabled();
+        vibrateEnabled = prefs.isVibrateOnKeypressEnabled();
+        vibrateDurationMs = prefs.getVibrateDurationMs();
         fhltrEnabled = prefs.isFhltrEnabled();
+        emojiKeyEnabled = prefs.isEmojiKeyEnabled();
+        numberRowEnabled = prefs.isNumberRowEnabled();
+        numberRowForPasswordsEnabled = prefs.isNumberRowForPasswordsEnabled();
+        doubleSpacePeriodEnabled = prefs.isDoubleSpacePeriodEnabled();
+        autoSpacePunctuationEnabled = prefs.isAutoSpacePunctuationEnabled();
+        autoSwitchApostropheEnabled = prefs.isAutoSwitchAfterApostropheEnabled();
 
         if (keyboardView != null) {
             keyboardView.setTheme(theme);
             keyboardView.setKeyPreviewEnabled(prefs.isKeyPreviewEnabled());
+            keyboardView.setLongPressSymbolsEnabled(prefs.isTouchAndHoldSymbolsEnabled());
         }
         if (emojiPickerView != null) {
             emojiPickerView.setTheme(theme);
@@ -207,8 +234,16 @@ public final class NeoticaImeService extends InputMethodService
         if (keyboardView == null) {
             return;
         }
+        boolean showNumberRow = TextInputRules.shouldShowNumberRow(
+                numberRowEnabled, numberRowForPasswordsEnabled, currentInputType);
         keyboardView.setKeyboardSpec(
-                KeyboardLayouts.build(currentMode, currentVariant, currentEnterLabel, fhltrEnabled));
+                KeyboardLayouts.build(
+                        currentMode,
+                        currentVariant,
+                        currentEnterLabel,
+                        fhltrEnabled,
+                        emojiKeyEnabled,
+                        showNumberRow));
         keyboardView.setShiftState(shiftController.getState());
         if (emojiPickerView != null) {
             emojiPickerView.setTargetHeightPx(keyboardView.computeDesiredHeightPx());
@@ -297,11 +332,26 @@ public final class NeoticaImeService extends InputMethodService
     @Override
     public void onPressFeedback(int primaryCode) {
         playClickSound(primaryCode);
+        vibrateOnPress();
+    }
+
+    private void vibrateOnPress() {
+        if (!vibrateEnabled || vibrator == null) {
+            return;
+        }
+        try {
+            vibrator.vibrate(vibrateDurationMs);
+        } catch (RuntimeException ignored) {
+            // Defensively ignore missing/failing vibrator hardware
+        }
     }
 
     @Override
     public void onKey(int primaryCode, String label) {
         InputConnection ic = getCurrentInputConnection();
+        if (primaryCode != KeyboardLayouts.KEYCODE_SPACE) {
+            lastSpacePressTime = 0L;
+        }
 
         switch (primaryCode) {
             case KeyboardLayouts.KEYCODE_SHIFT: {
@@ -332,12 +382,7 @@ public final class NeoticaImeService extends InputMethodService
                 return;
 
             case KeyboardLayouts.KEYCODE_MODE_ALPHA:
-                currentMode = (fhltrEnabled && activeScriptMode == KeyboardLayouts.MODE_FHLTR)
-                        ? KeyboardLayouts.MODE_FHLTR
-                        : KeyboardLayouts.MODE_QWERTY;
-                shiftController.reset();
-                applyCurrentLayout();
-                updateAutoCapitalization();
+                switchToLetterMode();
                 return;
 
             case KeyboardLayouts.KEYCODE_SWITCH_SCRIPT:
@@ -361,14 +406,34 @@ public final class NeoticaImeService extends InputMethodService
                 openKeyboardSettings();
                 return;
 
-            case KeyboardLayouts.KEYCODE_SPACE:
+            case KeyboardLayouts.KEYCODE_SPACE: {
+                long now = SystemClock.uptimeMillis();
                 if (ic != null) {
-                    ic.commitText(" ", 1);
+                    CharSequence before = null;
+                    try {
+                        before = ic.getTextBeforeCursor(1, 0);
+                    } catch (RuntimeException ignored) {
+                        before = null;
+                    }
+                    if (TextInputRules.shouldConvertDoubleSpace(
+                            doubleSpacePeriodEnabled,
+                            currentInputType,
+                            lastSpacePressTime,
+                            now,
+                            before)) {
+                        ic.deleteSurroundingText(1, 0);
+                        ic.commitText(currentPeriodForMode() + " ", 1);
+                        lastSpacePressTime = 0L;
+                    } else {
+                        ic.commitText(" ", 1);
+                        lastSpacePressTime = now;
+                    }
                 }
                 if (currentMode == KeyboardLayouts.MODE_QWERTY) {
                     updateAutoCapitalization();
                 }
                 return;
+            }
 
             default:
                 break;
@@ -387,7 +452,10 @@ public final class NeoticaImeService extends InputMethodService
             }
             FhltrComposer.CommitAction action =
                     FhltrComposer.composeKey(primaryCode, shiftController.isShifted(), before);
-            FhltrComposer.apply(ic, action);
+            if (action.deleteBeforeCount > 0) {
+                ic.deleteSurroundingText(action.deleteBeforeCount, 0);
+            }
+            commitTextWithSmartRules(ic, action.textToCommit);
             int nextState = shiftController.onCharacterCommitted();
             if (keyboardView != null) {
                 keyboardView.setShiftState(nextState);
@@ -398,7 +466,10 @@ public final class NeoticaImeService extends InputMethodService
         String textToCommit = (label != null && label.length() > 0)
                 ? label
                 : new String(Character.toChars(primaryCode));
-        ic.commitText(textToCommit, 1);
+        boolean switched = commitTextWithSmartRules(ic, textToCommit);
+        if (switched) {
+            return;
+        }
 
         if (currentMode == KeyboardLayouts.MODE_QWERTY) {
             if (textToCommit.length() == 1 && Character.isLetter(textToCommit.charAt(0))) {
@@ -416,9 +487,12 @@ public final class NeoticaImeService extends InputMethodService
         if (text == null || text.length() == 0) {
             return;
         }
+        lastSpacePressTime = 0L;
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
-            ic.commitText(text, 1);
+            if (commitTextWithSmartRules(ic, text)) {
+                return;
+            }
         }
         if (currentMode == KeyboardLayouts.MODE_QWERTY || currentMode == KeyboardLayouts.MODE_FHLTR) {
             int nextState = shiftController.onCharacterCommitted();
@@ -429,6 +503,64 @@ public final class NeoticaImeService extends InputMethodService
                 updateAutoCapitalization();
             }
         }
+    }
+
+    private String currentPeriodForMode() {
+        boolean fhltrActive = fhltrEnabled
+                && (currentMode == KeyboardLayouts.MODE_FHLTR
+                        || activeScriptMode == KeyboardLayouts.MODE_FHLTR);
+        return TextInputRules.periodForScript(fhltrActive);
+    }
+
+    private char charBeforeCursor(InputConnection ic) {
+        try {
+            CharSequence before = ic.getTextBeforeCursor(1, 0);
+            if (before != null && before.length() > 0) {
+                return before.charAt(before.length() - 1);
+            }
+        } catch (RuntimeException ignored) {
+            // ignore
+        }
+        return '\0';
+    }
+
+    /**
+     * Commits text applying the optional smart punctuation shortcuts. Returns true if the
+     * keyboard switched back to the letter layout (after an apostrophe on a symbols page).
+     */
+    private boolean commitTextWithSmartRules(InputConnection ic, String text) {
+        if (ic == null || text == null || text.length() == 0) {
+            return false;
+        }
+        if (text.length() == 1
+                && autoSwitchApostropheEnabled
+                && TextInputRules.isApostrophe(text)
+                && TextInputRules.isSymbolsMode(currentMode)) {
+            ic.commitText(text, 1);
+            switchToLetterMode();
+            return true;
+        }
+        String toCommit = text;
+        if (text.length() == 1
+                && autoSpacePunctuationEnabled
+                && TextInputRules.isSentencePunctuation(text.charAt(0))) {
+            char before = charBeforeCursor(ic);
+            if (TextInputRules.shouldAutoSpaceAfter(text, before, currentInputType)) {
+                toCommit = text + " ";
+            }
+        }
+        ic.commitText(toCommit, 1);
+        return false;
+    }
+
+    private void switchToLetterMode() {
+        currentMode = (fhltrEnabled && activeScriptMode == KeyboardLayouts.MODE_FHLTR)
+                ? KeyboardLayouts.MODE_FHLTR
+                : KeyboardLayouts.MODE_QWERTY;
+        shiftController.reset();
+        lastSpacePressTime = 0L;
+        applyCurrentLayout();
+        updateAutoCapitalization();
     }
 
     private void handleEnterKey(InputConnection ic) {
@@ -452,6 +584,7 @@ public final class NeoticaImeService extends InputMethodService
 
     @Override
     public void onEmojiSelected(int codePoint) {
+        lastSpacePressTime = 0L;
         playClickSound(0);
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {

@@ -19,11 +19,36 @@
     <string name="pref_sound_title">Sound on keypress</string>
     <string name="pref_sound_summary">Play subtle click feedback when typing</string>
 
+    <string name="pref_vibrate_title">Vibrate on keypress</string>
+    <string name="pref_vibrate_summary">Vibrate briefly whenever a key is pressed</string>
+    <string name="pref_vibrate_duration_title">Vibration duration</string>
+    <string name="pref_vibrate_duration_value">%1$d ms</string>
+
     <string name="pref_fhltr_title">Show FH button on keyboard</string>
     <string name="pref_fhltr_summary">Display the FH / EN key to switch to FH-LTR 2016 script</string>
 
     <string name="pref_launcher_icon_title">Show app icon on home screen</string>
     <string name="pref_launcher_icon_summary">Show Neotica Keyboard Settings in your app launcher</string>
+
+    <string name="settings_section_layout">Layout</string>
+    <string name="settings_section_feedback">Feedback</string>
+    <string name="settings_section_shortcuts">Shortcuts</string>
+
+    <string name="pref_number_row_title">Number row</string>
+    <string name="pref_number_row_summary">Show a dedicated 1–9, 0 digit row above the letter keys</string>
+    <string name="pref_number_row_passwords_title">Number row for passwords</string>
+    <string name="pref_number_row_passwords_summary">Show the digit row in password fields when Number row is off</string>
+    <string name="pref_emoji_key_title">Emoji key</string>
+    <string name="pref_emoji_key_summary">Show a dedicated emoji key; when off, access emoji and settings by long-pressing ?123</string>
+
+    <string name="pref_double_space_title">Double-space period</string>
+    <string name="pref_double_space_summary">Double-tap the spacebar to add a period followed by a space</string>
+    <string name="pref_auto_space_title">Auto-space for punctuation</string>
+    <string name="pref_auto_space_summary">Add a space after sentence punctuation (. , ? ! ; :)</string>
+    <string name="pref_long_press_symbols_title">Touch and hold keys for symbols</string>
+    <string name="pref_long_press_symbols_summary">Long-press letter keys to open alternate digits, accents, and symbol popups</string>
+    <string name="pref_auto_switch_apostrophe_title">Auto-switch after apostrophes</string>
+    <string name="pref_auto_switch_apostrophe_summary">Automatically switch back to the letter keyboard after typing an apostrophe (\')</string>
 
     <string name="pref_check_update_title">Check for updates</string>
     <string name="pref_check_update_summary">Open Neotica Keyboard in HoloMarket</string>

@@ -22,9 +22,23 @@ public final class KeyboardPrefs {
     public static final String KEY_PREVIEW_POPUP = "key_preview_popup";
     public static final String KEY_AUTO_CAP = "auto_capitalization";
     public static final String KEY_SOUND_ON_KEYPRESS = "sound_on_keypress";
+    public static final String KEY_VIBRATE_ON_KEYPRESS = "vibrate_on_keypress";
+    public static final String KEY_VIBRATE_DURATION_MS = "vibrate_duration_ms";
     public static final String KEY_FHLTR_ENABLED = "fhltr_enabled";
     public static final String KEY_SHOW_LAUNCHER_ICON = "show_launcher_icon";
     public static final String KEY_RECENT_EMOJIS = "recent_emojis";
+
+    public static final String KEY_NUMBER_ROW = "number_row";
+    public static final String KEY_NUMBER_ROW_PASSWORDS = "number_row_for_passwords";
+    public static final String KEY_EMOJI_KEY = "emoji_key";
+    public static final String KEY_DOUBLE_SPACE_PERIOD = "double_space_period";
+    public static final String KEY_AUTO_SPACE_PUNCTUATION = "auto_space_punctuation";
+    public static final String KEY_LONG_PRESS_SYMBOLS = "long_press_symbols";
+    public static final String KEY_AUTO_SWITCH_APOSTROPHE = "auto_switch_apostrophe";
+
+    public static final int MIN_VIBRATE_MS = 10;
+    public static final int MAX_VIBRATE_MS = 60;
+    public static final int DEFAULT_VIBRATE_MS = 20;
 
     public static final int MAX_RECENT_EMOJIS = 32;
 
@@ -70,6 +84,88 @@ public final class KeyboardPrefs {
 
     public void setSoundOnKeypressEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_SOUND_ON_KEYPRESS, enabled).commit();
+    }
+
+    public boolean isVibrateOnKeypressEnabled() {
+        return prefs.getBoolean(KEY_VIBRATE_ON_KEYPRESS, true);
+    }
+
+    public void setVibrateOnKeypressEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_VIBRATE_ON_KEYPRESS, enabled).commit();
+    }
+
+    public int getVibrateDurationMs() {
+        return clampVibrateDuration(prefs.getInt(KEY_VIBRATE_DURATION_MS, DEFAULT_VIBRATE_MS));
+    }
+
+    public void setVibrateDurationMs(int durationMs) {
+        prefs.edit().putInt(KEY_VIBRATE_DURATION_MS, clampVibrateDuration(durationMs)).commit();
+    }
+
+    public static int clampVibrateDuration(int durationMs) {
+        if (durationMs < MIN_VIBRATE_MS) {
+            return MIN_VIBRATE_MS;
+        }
+        if (durationMs > MAX_VIBRATE_MS) {
+            return MAX_VIBRATE_MS;
+        }
+        return durationMs;
+    }
+
+    public boolean isNumberRowEnabled() {
+        return prefs.getBoolean(KEY_NUMBER_ROW, false);
+    }
+
+    public void setNumberRowEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_NUMBER_ROW, enabled).commit();
+    }
+
+    public boolean isNumberRowForPasswordsEnabled() {
+        return prefs.getBoolean(KEY_NUMBER_ROW_PASSWORDS, false);
+    }
+
+    public void setNumberRowForPasswordsEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_NUMBER_ROW_PASSWORDS, enabled).commit();
+    }
+
+    public boolean isEmojiKeyEnabled() {
+        return prefs.getBoolean(KEY_EMOJI_KEY, true);
+    }
+
+    public void setEmojiKeyEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_EMOJI_KEY, enabled).commit();
+    }
+
+    public boolean isDoubleSpacePeriodEnabled() {
+        return prefs.getBoolean(KEY_DOUBLE_SPACE_PERIOD, true);
+    }
+
+    public void setDoubleSpacePeriodEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_DOUBLE_SPACE_PERIOD, enabled).commit();
+    }
+
+    public boolean isAutoSpacePunctuationEnabled() {
+        return prefs.getBoolean(KEY_AUTO_SPACE_PUNCTUATION, false);
+    }
+
+    public void setAutoSpacePunctuationEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_AUTO_SPACE_PUNCTUATION, enabled).commit();
+    }
+
+    public boolean isTouchAndHoldSymbolsEnabled() {
+        return prefs.getBoolean(KEY_LONG_PRESS_SYMBOLS, true);
+    }
+
+    public void setTouchAndHoldSymbolsEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_LONG_PRESS_SYMBOLS, enabled).commit();
+    }
+
+    public boolean isAutoSwitchAfterApostropheEnabled() {
+        return prefs.getBoolean(KEY_AUTO_SWITCH_APOSTROPHE, true);
+    }
+
+    public void setAutoSwitchAfterApostropheEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_AUTO_SWITCH_APOSTROPHE, enabled).commit();
     }
 
     public boolean isFhltrEnabled() {

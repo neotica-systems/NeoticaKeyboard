@@ -10,8 +10,11 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.Locale;
 
 import id.neotica.keyboard.BuildConfig;
 import id.neotica.keyboard.R;
@@ -30,8 +33,18 @@ public final class KeyboardSettingsActivity extends Activity {
     private CheckBox keyPreviewBox;
     private CheckBox autoCapBox;
     private CheckBox soundBox;
+    private CheckBox vibrateBox;
+    private SeekBar vibrateSeekBar;
+    private TextView vibrateValueView;
     private CheckBox fhltrBox;
     private CheckBox launcherIconBox;
+    private CheckBox numberRowBox;
+    private CheckBox numberRowPasswordsBox;
+    private CheckBox emojiKeyBox;
+    private CheckBox doubleSpaceBox;
+    private CheckBox autoSpaceBox;
+    private CheckBox longPressSymbolsBox;
+    private CheckBox autoSwitchApostropheBox;
     private float density;
 
     @Override
@@ -168,6 +181,137 @@ public final class KeyboardSettingsActivity extends Activity {
                     }
                 });
 
+        // Layout section
+        addSectionHeader(root, getString(R.string.settings_section_layout));
+        numberRowBox = addToggleRow(
+                root,
+                getString(R.string.pref_number_row_title),
+                getString(R.string.pref_number_row_summary),
+                prefs.isNumberRowEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setNumberRowEnabled(checked);
+                    }
+                });
+        numberRowPasswordsBox = addToggleRow(
+                root,
+                getString(R.string.pref_number_row_passwords_title),
+                getString(R.string.pref_number_row_passwords_summary),
+                prefs.isNumberRowForPasswordsEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setNumberRowForPasswordsEnabled(checked);
+                    }
+                });
+        emojiKeyBox = addToggleRow(
+                root,
+                getString(R.string.pref_emoji_key_title),
+                getString(R.string.pref_emoji_key_summary),
+                prefs.isEmojiKeyEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setEmojiKeyEnabled(checked);
+                    }
+                });
+
+        // Feedback section
+        addSectionHeader(root, getString(R.string.settings_section_feedback));
+        vibrateBox = addToggleRow(
+                root,
+                getString(R.string.pref_vibrate_title),
+                getString(R.string.pref_vibrate_summary),
+                prefs.isVibrateOnKeypressEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setVibrateOnKeypressEnabled(checked);
+                        vibrateSeekBar.setEnabled(checked);
+                    }
+                });
+        LinearLayout vibrateRow = createCardRow();
+        LinearLayout vibrateTextCol = createTextColumn();
+        vibrateTextCol.addView(createRowTitle(getString(R.string.pref_vibrate_duration_title)));
+        vibrateValueView = createRowSummary(getString(
+                R.string.pref_vibrate_duration_value, prefs.getVibrateDurationMs()));
+        vibrateTextCol.addView(vibrateValueView);
+        vibrateRow.addView(vibrateTextCol);
+        vibrateSeekBar = new SeekBar(this);
+        vibrateSeekBar.setMax(KeyboardPrefs.MAX_VIBRATE_MS - KeyboardPrefs.MIN_VIBRATE_MS);
+        vibrateSeekBar.setProgress(
+                prefs.getVibrateDurationMs() - KeyboardPrefs.MIN_VIBRATE_MS);
+        vibrateSeekBar.setEnabled(prefs.isVibrateOnKeypressEnabled());
+        vibrateSeekBar.setFocusable(false);
+        vibrateSeekBar.setMinimumWidth(dp(110));
+        vibrateSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int duration = KeyboardPrefs.MIN_VIBRATE_MS + progress;
+                prefs.setVibrateDurationMs(duration);
+                vibrateValueView.setText(getString(
+                        R.string.pref_vibrate_duration_value,
+                        prefs.getVibrateDurationMs()));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        vibrateRow.addView(vibrateSeekBar, new LinearLayout.LayoutParams(
+                dp(120), LinearLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(vibrateRow, cardLayoutParams());
+
+        // Shortcuts section
+        addSectionHeader(root, getString(R.string.settings_section_shortcuts));
+        doubleSpaceBox = addToggleRow(
+                root,
+                getString(R.string.pref_double_space_title),
+                getString(R.string.pref_double_space_summary),
+                prefs.isDoubleSpacePeriodEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setDoubleSpacePeriodEnabled(checked);
+                    }
+                });
+        autoSpaceBox = addToggleRow(
+                root,
+                getString(R.string.pref_auto_space_title),
+                getString(R.string.pref_auto_space_summary),
+                prefs.isAutoSpacePunctuationEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setAutoSpacePunctuationEnabled(checked);
+                    }
+                });
+        longPressSymbolsBox = addToggleRow(
+                root,
+                getString(R.string.pref_long_press_symbols_title),
+                getString(R.string.pref_long_press_symbols_summary),
+                prefs.isTouchAndHoldSymbolsEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setTouchAndHoldSymbolsEnabled(checked);
+                    }
+                });
+        autoSwitchApostropheBox = addToggleRow(
+                root,
+                getString(R.string.pref_auto_switch_apostrophe_title),
+                getString(R.string.pref_auto_switch_apostrophe_summary),
+                prefs.isAutoSwitchAfterApostropheEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setAutoSwitchAfterApostropheEnabled(checked);
+                    }
+                });
+
         // Check for updates via HoloMarket External Intent API
         LinearLayout updateCard = createCardRow();
         LinearLayout updateTextCol = createTextColumn();
@@ -246,7 +390,30 @@ public final class KeyboardSettingsActivity extends Activity {
             soundBox.setChecked(prefs.isSoundOnKeypressEnabled());
             fhltrBox.setChecked(prefs.isFhltrEnabled());
             launcherIconBox.setChecked(LauncherIconHelper.isLauncherIconVisible(this));
+            numberRowBox.setChecked(prefs.isNumberRowEnabled());
+            numberRowPasswordsBox.setChecked(prefs.isNumberRowForPasswordsEnabled());
+            emojiKeyBox.setChecked(prefs.isEmojiKeyEnabled());
+            vibrateBox.setChecked(prefs.isVibrateOnKeypressEnabled());
+            vibrateSeekBar.setEnabled(prefs.isVibrateOnKeypressEnabled());
+            vibrateSeekBar.setProgress(
+                    prefs.getVibrateDurationMs() - KeyboardPrefs.MIN_VIBRATE_MS);
+            vibrateValueView.setText(getString(
+                    R.string.pref_vibrate_duration_value, prefs.getVibrateDurationMs()));
+            doubleSpaceBox.setChecked(prefs.isDoubleSpacePeriodEnabled());
+            autoSpaceBox.setChecked(prefs.isAutoSpacePunctuationEnabled());
+            longPressSymbolsBox.setChecked(prefs.isTouchAndHoldSymbolsEnabled());
+            autoSwitchApostropheBox.setChecked(prefs.isAutoSwitchAfterApostropheEnabled());
         }
+    }
+
+    private void addSectionHeader(LinearLayout parent, String title) {
+        TextView header = new TextView(this);
+        header.setText(title.toUpperCase(Locale.US));
+        header.setTextColor(getResources().getColor(R.color.neotica_accent_hi));
+        header.setTextSize(12f);
+        header.setTypeface(Typeface.DEFAULT_BOLD);
+        header.setPadding(dp(4), dp(10), 0, dp(6));
+        parent.addView(header);
     }
 
     private String getThemeLabel() {
