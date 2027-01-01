@@ -19,6 +19,10 @@
     <string name="pref_sound_title">Sound on keypress</string>
     <string name="pref_sound_summary">Play subtle click feedback when typing</string>
 
+    <string name="pref_check_update_title">Check for updates</string>
+    <string name="pref_check_update_summary">Open Neotica Keyboard in HoloMarket</string>
+    <string name="pref_check_update_no_holomarket">HoloMarket is not installed on this device</string>
+
     <string name="settings_test_heading">Test Keyboard</string>
     <string name="settings_test_hint">Tap here to try Neotica Keyboard...</string>
     <string name="emoji_recents_empty">Recently used emojis appear here</string>

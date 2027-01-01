@@ -11,6 +11,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import id.neotica.keyboard.BuildConfig;
 import id.neotica.keyboard.R;
@@ -135,6 +136,34 @@ public final class KeyboardSettingsActivity extends Activity {
                         prefs.setSoundOnKeypressEnabled(checked);
                     }
                 });
+
+        // Check for updates via HoloMarket External Intent API
+        LinearLayout updateCard = createCardRow();
+        LinearLayout updateTextCol = createTextColumn();
+        updateTextCol.addView(createRowTitle(getString(R.string.pref_check_update_title)));
+        updateTextCol.addView(createRowSummary(getString(R.string.pref_check_update_summary)));
+        updateCard.addView(updateTextCol);
+
+        TextView updateArrow = new TextView(this);
+        updateArrow.setText("\u2197");
+        updateArrow.setTextColor(getResources().getColor(R.color.neotica_accent_hi));
+        updateArrow.setTextSize(18f);
+        updateArrow.setPadding(dp(10), 0, dp(4), 0);
+        updateCard.addView(updateArrow);
+
+        updateCard.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean launched = HoloMarketUpdateHelper.openAppInHoloMarket(KeyboardSettingsActivity.this);
+                if (!launched) {
+                    Toast.makeText(
+                            KeyboardSettingsActivity.this,
+                            R.string.pref_check_update_no_holomarket,
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        root.addView(updateCard, cardLayoutParams());
 
         // Live test typing area
         TextView testHeading = new TextView(this);
