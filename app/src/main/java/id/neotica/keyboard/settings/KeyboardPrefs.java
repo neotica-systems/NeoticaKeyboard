@@ -21,6 +21,10 @@ public final class KeyboardPrefs {
     public static final String THEME_MATERIAL_YOU = "material_you";
 
     public static final String KEY_FHLTR_LATIN_HINTS = "fhltr_latin_hints";
+    public static final String KEY_EMOJI_SKIN_TONE = "emoji_skin_tone";
+    public static final int MIN_EMOJI_SKIN_TONE = 0;
+    public static final int MAX_EMOJI_SKIN_TONE = 5;
+    public static final int DEFAULT_EMOJI_SKIN_TONE = 0;
     public static final String KEY_LONG_PRESS_DELAY_MS = "long_press_delay_ms";
     public static final int MIN_LONG_PRESS_DELAY_MS = 150;
     public static final int MAX_LONG_PRESS_DELAY_MS = 600;
@@ -84,6 +88,25 @@ public final class KeyboardPrefs {
 
     public void setFhltrLatinHintsEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_FHLTR_LATIN_HINTS, enabled).commit();
+    }
+
+    public int getEmojiSkinTone() {
+        return clampEmojiSkinTone(
+                prefs.getInt(KEY_EMOJI_SKIN_TONE, DEFAULT_EMOJI_SKIN_TONE));
+    }
+
+    public void setEmojiSkinTone(int tone) {
+        prefs.edit().putInt(KEY_EMOJI_SKIN_TONE, clampEmojiSkinTone(tone)).commit();
+    }
+
+    public static int clampEmojiSkinTone(int tone) {
+        if (tone < MIN_EMOJI_SKIN_TONE) {
+            return MIN_EMOJI_SKIN_TONE;
+        }
+        if (tone > MAX_EMOJI_SKIN_TONE) {
+            return MAX_EMOJI_SKIN_TONE;
+        }
+        return tone;
     }
 
     public int getLongPressDelayMs() {

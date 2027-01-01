@@ -755,6 +755,12 @@ public final class NeoticaKeyboardView extends View {
                     listener.onKey(KeyboardLayouts.KEYCODE_EMOJI, null);
                     return;
                 }
+                if ((KeyboardLayouts.POPUP_LABEL_FH.equals(chosen)
+                        || KeyboardLayouts.POPUP_LABEL_EN.equals(chosen))
+                        && (isEmojiKey || isSymbolsKey)) {
+                    listener.onKey(KeyboardLayouts.KEYCODE_SWITCH_SCRIPT, chosen);
+                    return;
+                }
             }
             if (chosen != null && chosen.length() > 0 && listener != null) {
                 listener.onText(chosen);

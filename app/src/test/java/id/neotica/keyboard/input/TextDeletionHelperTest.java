@@ -64,7 +64,7 @@ public class TextDeletionHelperTest {
     public void deleteBackward_deletesFullSurrogatePairViaInputConnection() {
         InputConnection ic = mock(InputConnection.class);
         String grinning = new String(Character.toChars(0x1F600));
-        when(ic.getTextBeforeCursor(3, 0)).thenReturn("x" + grinning);
+        when(ic.getTextBeforeCursor(12, 0)).thenReturn("x" + grinning);
 
         TextDeletionHelper.deleteBackward(ic);
 
@@ -75,7 +75,7 @@ public class TextDeletionHelperTest {
     public void deleteBackward_deletesSurrogatePairPlusVS16() {
         InputConnection ic = mock(InputConnection.class);
         String eye = new String(Character.toChars(0x1F441)) + "\uFE0F";
-        when(ic.getTextBeforeCursor(3, 0)).thenReturn(eye);
+        when(ic.getTextBeforeCursor(12, 0)).thenReturn(eye);
 
         TextDeletionHelper.deleteBackward(ic);
 
@@ -120,6 +120,35 @@ public class TextDeletionHelperTest {
         TextDeletionHelper.deletePreviousWord(ic);
 
         verify(ic).deleteSurroundingText(5, 0);
+    }
+
+    @Test
+    public void computeDeleteLength_skinToneSequenceDeletesBaseAndModifier() {
+        String thumbsUp = new String(Character.toChars(0x1F44D));
+        String medium = new String(Character.toChars(0x1F3FD));
+        assertEquals(4, TextDeletionHelper.computeDeleteLength("hi " + thumbsUp + medium));
+        assertEquals(4, TextDeletionHelper.computeDeleteLength(thumbsUp + medium));
+
+        // BMP base + optional VS16 + modifier.
+        String pointingUp = "\u261D";
+        assertEquals(3, TextDeletionHelper.computeDeleteLength(pointingUp + medium));
+        assertEquals(4, TextDeletionHelper.computeDeleteLength(pointingUp + "\uFE0F" + medium));
+
+        // Modifier with no base still deletes the modifier pair only.
+        assertEquals(2, TextDeletionHelper.computeDeleteLength(medium));
+        assertEquals(2, TextDeletionHelper.computeDeleteLength("a" + medium));
+    }
+
+    @Test
+    public void deleteBackward_deletesWholeSkinToneSequence() {
+        InputConnection ic = mock(InputConnection.class);
+        String thumbsUp = new String(Character.toChars(0x1F44D));
+        String medium = new String(Character.toChars(0x1F3FD));
+        when(ic.getTextBeforeCursor(12, 0)).thenReturn("hi " + thumbsUp + medium);
+
+        TextDeletionHelper.deleteBackward(ic);
+
+        verify(ic).deleteSurroundingText(4, 0);
     }
 
     @Test

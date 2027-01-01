@@ -333,6 +333,85 @@ public class KeyboardLayoutsTest {
         assertFalse(contains(hiddenComma.popups, KeyboardLayouts.POPUP_LABEL_SETTINGS));
     }
 
+    @Test
+    public void hiddenFhSwitcherMovesScriptSwitchIntoEmojiAndSymbolsPopups() {
+        // QWERTY normal, emoji key enabled: combined key popup [Emoji, FH, Settings], ?123 [FH].
+        KeyboardSpec qwerty = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                false, true, false, true, KeyboardLayouts.POPUP_LABEL_FH);
+        assertNull(findByCode(qwerty, KeyboardLayouts.KEYCODE_SWITCH_SCRIPT));
+        KeySpec combined = findEmojiComma(qwerty);
+        assertNotNull(combined);
+        assertEquals(3, combined.popups.length);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EMOJI, combined.popups[0]);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_FH, combined.popups[1]);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, combined.popups[2]);
+        KeySpec symbols = findByCode(qwerty, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertNotNull(symbols);
+        assertEquals(1, symbols.popups.length);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_FH, symbols.popups[0]);
+
+        // QWERTY normal, emoji key disabled: ?123 popup [Emoji, FH, Settings].
+        KeyboardSpec qwertyNoEmoji = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                false, false, false, true, KeyboardLayouts.POPUP_LABEL_FH);
+        assertNull(findEmojiComma(qwertyNoEmoji));
+        KeySpec symbolsNoEmoji = findByCode(qwertyNoEmoji, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertNotNull(symbolsNoEmoji);
+        assertEquals(3, symbolsNoEmoji.popups.length);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EMOJI, symbolsNoEmoji.popups[0]);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_FH, symbolsNoEmoji.popups[1]);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, symbolsNoEmoji.popups[2]);
+
+        // FH-LTR with standalone EN key hidden: popup offers EN, rows shrink to 5 keys.
+        KeyboardSpec fhltr = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                false, true, false, true, KeyboardLayouts.POPUP_LABEL_EN);
+        assertNull(findByCode(fhltr, KeyboardLayouts.KEYCODE_SWITCH_SCRIPT));
+        assertEquals(5, fhltr.rows[3].keys.length);
+        KeySpec fhCombined = findEmojiComma(fhltr);
+        assertNotNull(fhCombined);
+        assertEquals(3, fhCombined.popups.length);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EMOJI, fhCombined.popups[0]);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EN, fhCombined.popups[1]);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, fhCombined.popups[2]);
+        KeySpec fhSymbols = findByCode(fhltr, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertNotNull(fhSymbols);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EN, fhSymbols.popups[0]);
+
+        KeyboardSpec fhltrNoEmoji = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                false, false, false, true, KeyboardLayouts.POPUP_LABEL_EN);
+        assertNull(findByCode(fhltrNoEmoji, KeyboardLayouts.KEYCODE_SWITCH_SCRIPT));
+        assertNull(findEmojiComma(fhltrNoEmoji));
+        assertEquals(5, fhltrNoEmoji.rows[3].keys.length);
+        KeySpec fhSymbolsNoEmoji = findByCode(fhltrNoEmoji, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertEquals(3, fhSymbolsNoEmoji.popups.length);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_EN, fhSymbolsNoEmoji.popups[1]);
+
+        // Symbols pages and email variant also carry the injected script item.
+        KeyboardSpec symbolsPage = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_SYMBOLS_1, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                false, true, false, true, KeyboardLayouts.POPUP_LABEL_FH);
+        KeySpec pageCombined = findEmojiComma(symbolsPage);
+        assertNotNull(pageCombined);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_FH, pageCombined.popups[1]);
+
+        KeyboardSpec symbols2 = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_SYMBOLS_2, KeyboardLayouts.VARIANT_NORMAL, "\u21B5",
+                false, false, false, true, KeyboardLayouts.POPUP_LABEL_FH);
+        KeySpec page2Symbols = findByCode(symbols2, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertNotNull(page2Symbols);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_FH, page2Symbols.popups[1]);
+
+        KeyboardSpec email = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_EMAIL, "Send",
+                false, true, false, true, KeyboardLayouts.POPUP_LABEL_FH);
+        KeySpec emailSymbols = findByCode(email, KeyboardLayouts.KEYCODE_MODE_SYMBOLS);
+        assertNotNull(emailSymbols);
+        assertEquals(KeyboardLayouts.POPUP_LABEL_FH, emailSymbols.popups[0]);
+    }
+
     private static KeySpec findEmojiComma(KeyboardSpec spec) {
         for (int r = 0; r < spec.rows.length; r++) {
             KeySpec[] keys = spec.rows[r].keys;

@@ -20,11 +20,24 @@ public final class TextDeletionHelper {
     public static final char VARIATION_SELECTOR_TEXT = '\uFE0E';
     public static final char VARIATION_SELECTOR_EMOJI = '\uFE0F';
 
+    public static final int SKIN_TONE_LIGHT = 0x1F3FB;
+    public static final int SKIN_TONE_MEDIUM_LIGHT = 0x1F3FC;
+    public static final int SKIN_TONE_MEDIUM = 0x1F3FD;
+    public static final int SKIN_TONE_MEDIUM_DARK = 0x1F3FE;
+    public static final int SKIN_TONE_DARK = 0x1F3FF;
+
     private TextDeletionHelper() {}
+
+    public static boolean isSkinToneModifier(int codePoint) {
+        return codePoint >= SKIN_TONE_LIGHT && codePoint <= SKIN_TONE_DARK;
+    }
 
     /**
      * Computes how many UTF-16 {@code char} units to delete from the end of
      * {@code textBeforeCursor} to remove one logical character or emoji.
+     *
+     * <p>Skin-tone emoji sequences (base emoji, optional variation selector, Fitzpatrick
+     * modifier) are treated as one logical unit so Backspace removes the whole emoji.
      */
     public static int computeDeleteLength(CharSequence textBeforeCursor) {
         if (textBeforeCursor == null || textBeforeCursor.length() == 0) {
@@ -32,6 +45,28 @@ public final class TextDeletionHelper {
         }
 
         int end = textBeforeCursor.length();
+        int trailingCodePoint = codePointBefore(textBeforeCursor, end);
+        if (isSkinToneModifier(trailingCodePoint)) {
+            int deleteLen = charCount(trailingCodePoint);
+            int remaining = end - deleteLen;
+            if (remaining > 0) {
+                char prev = textBeforeCursor.charAt(remaining - 1);
+                if (prev == VARIATION_SELECTOR_EMOJI || prev == VARIATION_SELECTOR_TEXT) {
+                    deleteLen += 1;
+                    remaining -= 1;
+                }
+            }
+            if (remaining > 0) {
+                int baseCodePoint = codePointBefore(textBeforeCursor, remaining);
+                // Skin-tone modifiers follow emoji bases (symbol planes); avoid consuming
+                // preceding ASCII/whitespace in malformed standalone modifier text.
+                if (baseCodePoint >= 0x2000) {
+                    deleteLen += charCount(baseCodePoint);
+                }
+            }
+            return deleteLen;
+        }
+
         int deleteLen = 0;
 
         char last = textBeforeCursor.charAt(end - 1);
@@ -54,6 +89,20 @@ public final class TextDeletionHelper {
         return deleteLen > 0 ? deleteLen : 1;
     }
 
+    private static int codePointBefore(CharSequence text, int end) {
+        char last = text.charAt(end - 1);
+        if (Character.isLowSurrogate(last)
+                && end >= 2
+                && Character.isHighSurrogate(text.charAt(end - 2))) {
+            return Character.toCodePoint(text.charAt(end - 2), last);
+        }
+        return last;
+    }
+
+    private static int charCount(int codePoint) {
+        return codePoint >= Character.MIN_SUPPLEMENTARY_CODE_POINT ? 2 : 1;
+    }
+
     /**
      * Deletes the current selection (if any on API 9+) or one logical character/emoji
      * before the cursor.
@@ -71,7 +120,7 @@ public final class TextDeletionHelper {
             }
         }
 
-        CharSequence before = ic.getTextBeforeCursor(3, 0);
+        CharSequence before = ic.getTextBeforeCursor(12, 0);
         if (before == null || before.length() == 0) {
             // Fallback for editors with an active selection on API 4-8 or non-standard ICs.
             ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL));

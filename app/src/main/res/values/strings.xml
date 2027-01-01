@@ -24,7 +24,7 @@
     <string name="pref_vibrate_summary">Use the system keyboard-tap haptic feedback when a key is pressed</string>
 
     <string name="pref_fhltr_title">Show FH button on keyboard</string>
-    <string name="pref_fhltr_summary">Display the FH / EN key to switch to FH-LTR 2016 script</string>
+    <string name="pref_fhltr_summary">Display the FH / EN switcher key; when off, switch script from the emoji or ?123 long-press popup</string>
 
     <string name="pref_launcher_icon_title">Show app icon on home screen</string>
     <string name="pref_launcher_icon_summary">Show Neotica Keyboard Settings in your app launcher</string>
@@ -41,6 +41,13 @@
     <string name="pref_emoji_key_summary">Show emoji on the comma key (long-press for Emoji and Settings); when off, access emoji and settings by long-pressing ?123</string>
     <string name="pref_fhltr_latin_hints_title">Latin hints</string>
     <string name="pref_fhltr_latin_hints_summary">Show Latin letter hints on the left side of FH-LTR keys</string>
+    <string name="pref_emoji_skin_tone_title">Emoji skin tone</string>
+    <string name="skin_tone_default">Default</string>
+    <string name="skin_tone_light">Light</string>
+    <string name="skin_tone_medium_light">Medium-Light</string>
+    <string name="skin_tone_medium">Medium</string>
+    <string name="skin_tone_medium_dark">Medium-Dark</string>
+    <string name="skin_tone_dark">Dark</string>
 
     <string name="pref_double_space_title">Double-space period</string>
     <string name="pref_double_space_summary">Double-tap the spacebar to add a period followed by a space</string>
