@@ -12,9 +12,11 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
+import id.neotica.keyboard.input.FhltrComposer;
 import id.neotica.keyboard.input.ShiftStateController;
 import id.neotica.keyboard.input.TextDeletionHelper;
 import id.neotica.keyboard.layout.EmojiCatalog;
+import id.neotica.keyboard.layout.FhltrGlyphs;
 import id.neotica.keyboard.layout.KeyboardLayouts;
 import id.neotica.keyboard.settings.KeyboardPrefs;
 import id.neotica.keyboard.view.EmojiPickerView;
@@ -25,8 +27,8 @@ import id.neotica.keyboard.view.NeoticaKeyboardView;
  * Official standalone Android InputMethodService for the Neotica Retro Ecosystem.
  *
  * <p>Compatible with Android 1.6 Donut (API 4) through modern Android (targetSdk 24),
- * with zero external runtime dependencies, custom Canvas keyboard & Emoji 17.0 picker,
- * and UTF-16 surrogate-pair-safe text editing.
+ * with zero external runtime dependencies, custom Canvas keyboard, FH-LTR 2016 abugida
+ * script support, Emoji 17.0 picker, and UTF-16 surrogate-pair-safe text editing.
  */
 public final class NeoticaImeService extends InputMethodService
         implements NeoticaKeyboardView.OnKeyboardActionListener,
@@ -45,6 +47,7 @@ public final class NeoticaImeService extends InputMethodService
     private NeoticaKeyboardView keyboardView;
     private EmojiPickerView emojiPickerView;
 
+    private int activeScriptMode = KeyboardLayouts.MODE_QWERTY;
     private int currentMode = KeyboardLayouts.MODE_QWERTY;
     private int currentVariant = KeyboardLayouts.VARIANT_NORMAL;
     private int currentInputType = 0;
@@ -54,6 +57,7 @@ public final class NeoticaImeService extends InputMethodService
 
     private boolean autoCapEnabled = true;
     private boolean soundEnabled = false;
+    private boolean fhltrEnabled = true;
 
     @Override
     public void onCreate() {
@@ -94,8 +98,16 @@ public final class NeoticaImeService extends InputMethodService
         super.onStartInput(attribute, restarting);
         currentInputType = attribute != null ? attribute.inputType : 0;
         currentImeOptions = attribute != null ? attribute.imeOptions : 0;
-        currentMode = KeyboardLayouts.resolveModeForInputType(currentInputType);
+        int resolvedMode = KeyboardLayouts.resolveModeForInputType(currentInputType);
         currentVariant = KeyboardLayouts.resolveVariantForInputType(currentInputType);
+        if (resolvedMode == KeyboardLayouts.MODE_QWERTY
+                && currentVariant == KeyboardLayouts.VARIANT_NORMAL
+                && fhltrEnabled
+                && activeScriptMode == KeyboardLayouts.MODE_FHLTR) {
+            currentMode = KeyboardLayouts.MODE_FHLTR;
+        } else {
+            currentMode = resolvedMode;
+        }
         currentEnterLabel = KeyboardLayouts.resolveEnterLabel(currentImeOptions);
         emojiVisible = false;
         shiftController.reset();
@@ -105,6 +117,10 @@ public final class NeoticaImeService extends InputMethodService
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         reloadPreferences();
+        if (!fhltrEnabled && currentMode == KeyboardLayouts.MODE_FHLTR) {
+            activeScriptMode = KeyboardLayouts.MODE_QWERTY;
+            currentMode = KeyboardLayouts.MODE_QWERTY;
+        }
         showKeyboardPanel();
         applyCurrentLayout();
         updateAutoCapitalization();
@@ -162,6 +178,7 @@ public final class NeoticaImeService extends InputMethodService
         KeyboardTheme theme = KeyboardTheme.forLight(prefs.isLightTheme());
         autoCapEnabled = prefs.isAutoCapEnabled();
         soundEnabled = prefs.isSoundOnKeypressEnabled();
+        fhltrEnabled = prefs.isFhltrEnabled();
 
         if (keyboardView != null) {
             keyboardView.setTheme(theme);
@@ -178,7 +195,7 @@ public final class NeoticaImeService extends InputMethodService
             return;
         }
         keyboardView.setKeyboardSpec(
-                KeyboardLayouts.build(currentMode, currentVariant, currentEnterLabel));
+                KeyboardLayouts.build(currentMode, currentVariant, currentEnterLabel, fhltrEnabled));
         keyboardView.setShiftState(shiftController.getState());
         if (emojiPickerView != null) {
             emojiPickerView.setTargetHeightPx(keyboardView.computeDesiredHeightPx());
@@ -302,7 +319,23 @@ public final class NeoticaImeService extends InputMethodService
                 return;
 
             case KeyboardLayouts.KEYCODE_MODE_ALPHA:
-                currentMode = KeyboardLayouts.MODE_QWERTY;
+                currentMode = (fhltrEnabled && activeScriptMode == KeyboardLayouts.MODE_FHLTR)
+                        ? KeyboardLayouts.MODE_FHLTR
+                        : KeyboardLayouts.MODE_QWERTY;
+                shiftController.reset();
+                applyCurrentLayout();
+                updateAutoCapitalization();
+                return;
+
+            case KeyboardLayouts.KEYCODE_SWITCH_SCRIPT:
+                if (currentMode == KeyboardLayouts.MODE_FHLTR) {
+                    activeScriptMode = KeyboardLayouts.MODE_QWERTY;
+                    currentMode = KeyboardLayouts.MODE_QWERTY;
+                } else if (fhltrEnabled) {
+                    activeScriptMode = KeyboardLayouts.MODE_FHLTR;
+                    currentMode = KeyboardLayouts.MODE_FHLTR;
+                }
+                shiftController.reset();
                 applyCurrentLayout();
                 updateAutoCapitalization();
                 return;
@@ -325,6 +358,23 @@ public final class NeoticaImeService extends InputMethodService
         }
 
         if (ic == null) {
+            return;
+        }
+
+        if (currentMode == KeyboardLayouts.MODE_FHLTR && FhltrGlyphs.isFhltrCodePoint(primaryCode)) {
+            CharSequence before = null;
+            try {
+                before = ic.getTextBeforeCursor(2, 0);
+            } catch (RuntimeException ignored) {
+                before = null;
+            }
+            FhltrComposer.CommitAction action =
+                    FhltrComposer.composeKey(primaryCode, shiftController.isShifted(), before);
+            FhltrComposer.apply(ic, action);
+            int nextState = shiftController.onCharacterCommitted();
+            if (keyboardView != null) {
+                keyboardView.setShiftState(nextState);
+            }
             return;
         }
 
@@ -353,12 +403,14 @@ public final class NeoticaImeService extends InputMethodService
         if (ic != null) {
             ic.commitText(text, 1);
         }
-        if (currentMode == KeyboardLayouts.MODE_QWERTY) {
+        if (currentMode == KeyboardLayouts.MODE_QWERTY || currentMode == KeyboardLayouts.MODE_FHLTR) {
             int nextState = shiftController.onCharacterCommitted();
             if (keyboardView != null) {
                 keyboardView.setShiftState(nextState);
             }
-            updateAutoCapitalization();
+            if (currentMode == KeyboardLayouts.MODE_QWERTY) {
+                updateAutoCapitalization();
+            }
         }
     }
 

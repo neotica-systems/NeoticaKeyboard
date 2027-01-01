@@ -94,6 +94,27 @@ public class KeyboardLayoutsTest {
         assertTrue(urlLabels.contains(".com"));
     }
 
+    @Test
+    public void fhltrLayoutHasQwertyMappingAndScriptToggle() {
+        Set<String> qwertyWithFhltr = collectLabels(KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true));
+        assertTrue(qwertyWithFhltr.contains("FH"));
+
+        KeyboardSpec fhltr = KeyboardLayouts.build(
+                KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true);
+        assertEquals(KeyboardLayouts.MODE_FHLTR, fhltr.mode);
+        assertEquals(4, fhltr.rows.length);
+        assertEquals(10, fhltr.rows[0].keys.length);
+        assertEquals(9, fhltr.rows[1].keys.length);
+
+        Set<String> fhltrLabels = collectLabels(fhltr);
+        assertTrue(fhltrLabels.contains("EN"));
+        assertTrue(fhltrLabels.contains(String.valueOf((char) FhltrGlyphs.C_B)));
+        assertTrue(fhltrLabels.contains(String.valueOf((char) FhltrGlyphs.V_A)));
+        assertTrue(fhltrLabels.contains(String.valueOf((char) FhltrGlyphs.P_PERIOD)));
+        assertTrue(fhltrLabels.contains(String.valueOf((char) FhltrGlyphs.P_COMMA)));
+    }
+
     private static Set<String> collectLabels(KeyboardSpec spec) {
         Set<String> labels = new HashSet<String>();
         for (int r = 0; r < spec.rows.length; r++) {

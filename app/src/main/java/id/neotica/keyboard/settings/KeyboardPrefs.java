@@ -22,6 +22,7 @@ public final class KeyboardPrefs {
     public static final String KEY_PREVIEW_POPUP = "key_preview_popup";
     public static final String KEY_AUTO_CAP = "auto_capitalization";
     public static final String KEY_SOUND_ON_KEYPRESS = "sound_on_keypress";
+    public static final String KEY_FHLTR_ENABLED = "fhltr_enabled";
     public static final String KEY_RECENT_EMOJIS = "recent_emojis";
 
     public static final int MAX_RECENT_EMOJIS = 32;
@@ -68,6 +69,14 @@ public final class KeyboardPrefs {
 
     public void setSoundOnKeypressEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_SOUND_ON_KEYPRESS, enabled).commit();
+    }
+
+    public boolean isFhltrEnabled() {
+        return prefs.getBoolean(KEY_FHLTR_ENABLED, true);
+    }
+
+    public void setFhltrEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_FHLTR_ENABLED, enabled).commit();
     }
 
     public int[] getRecentEmojis() {

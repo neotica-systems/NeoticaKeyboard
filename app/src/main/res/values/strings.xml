@@ -19,6 +19,9 @@
     <string name="pref_sound_title">Sound on keypress</string>
     <string name="pref_sound_summary">Play subtle click feedback when typing</string>
 
+    <string name="pref_fhltr_title">FH-LTR 2016 script</string>
+    <string name="pref_fhltr_summary">Show FH / EN script switcher for FH-LTR abugida input</string>
+
     <string name="pref_check_update_title">Check for updates</string>
     <string name="pref_check_update_summary">Open Neotica Keyboard in HoloMarket</string>
     <string name="pref_check_update_no_holomarket">HoloMarket is not installed on this device</string>
