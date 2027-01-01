@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="neotica_bg">#181633</color>
+    <color name="neotica_bg_deep">#1F1C42</color>
+    <color name="neotica_surface">#24214A</color>
+    <color name="neotica_key">#292653</color>
+    <color name="neotica_key_pressed">#464B8C</color>
+    <color name="neotica_accent">#788ACC</color>
+    <color name="neotica_accent_hi">#9AAEFF</color>
+    <color name="neotica_text_primary">#F8F9FF</color>
+    <color name="neotica_text_secondary">#C8D4FF</color>
+    <color name="neotica_text_hint">#8D99D4</color>
+</resources>

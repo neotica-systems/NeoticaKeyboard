@@ -1,0 +1,303 @@
+package id.neotica.keyboard.settings;
+
+import android.app.Activity;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import id.neotica.keyboard.BuildConfig;
+import id.neotica.keyboard.R;
+
+/**
+ * Lightweight settings screen for Neotica Keyboard, launched from
+ * Android Settings -> Language & keyboard -> Neotica Keyboard.
+ *
+ * <p>Uses pure API 4 widgets styled in Neotica Indigo so it looks consistent
+ * from Android 1.6 Donut through modern Android without AndroidX dependencies.
+ */
+public final class KeyboardSettingsActivity extends Activity {
+
+    private KeyboardPrefs prefs;
+    private TextView themeValueView;
+    private CheckBox keyPreviewBox;
+    private CheckBox autoCapBox;
+    private CheckBox soundBox;
+    private float density;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = new KeyboardPrefs(this);
+        density = getResources().getDisplayMetrics().density;
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(getResources().getColor(R.color.neotica_bg));
+        scroll.setFillViewport(true);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(16);
+        root.setPadding(pad, pad, pad, pad);
+
+        // Header
+        TextView title = new TextView(this);
+        title.setText(R.string.app_name);
+        title.setTextColor(getResources().getColor(R.color.neotica_text_primary));
+        title.setTextSize(20f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText(getString(R.string.settings_subtitle) + " \u2022 v" + BuildConfig.VERSION_NAME);
+        subtitle.setTextColor(getResources().getColor(R.color.neotica_text_hint));
+        subtitle.setTextSize(12f);
+        subtitle.setPadding(0, dp(2), 0, dp(12));
+        root.addView(subtitle);
+
+        // Accent divider
+        View divider = new View(this);
+        divider.setBackgroundColor(getResources().getColor(R.color.neotica_accent));
+        LinearLayout.LayoutParams divParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.FILL_PARENT, Math.max(1, dp(1)));
+        divParams.bottomMargin = dp(14);
+        root.addView(divider, divParams);
+
+        // Theme toggle row
+        LinearLayout themeCard = createCardRow();
+        LinearLayout themeTextCol = createTextColumn();
+        TextView themeTitle = createRowTitle(getString(R.string.pref_theme_title));
+        themeValueView = createRowSummary(getThemeLabel());
+        themeTextCol.addView(themeTitle);
+        themeTextCol.addView(themeValueView);
+        themeCard.addView(themeTextCol);
+
+        TextView themeChip = new TextView(this);
+        themeChip.setText("\u21C4");
+        themeChip.setTextColor(getResources().getColor(R.color.neotica_accent_hi));
+        themeChip.setTextSize(18f);
+        themeChip.setPadding(dp(10), 0, dp(4), 0);
+        themeCard.addView(themeChip);
+
+        themeCard.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String next = prefs.isLightTheme()
+                        ? KeyboardPrefs.THEME_INDIGO
+                        : KeyboardPrefs.THEME_LIGHT;
+                prefs.setTheme(next);
+                themeValueView.setText(getThemeLabel());
+            }
+        });
+        root.addView(themeCard, cardLayoutParams());
+
+        // Key preview toggle
+        keyPreviewBox = addToggleRow(
+                root,
+                getString(R.string.pref_key_preview_title),
+                getString(R.string.pref_key_preview_summary),
+                prefs.isKeyPreviewEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setKeyPreviewEnabled(checked);
+                    }
+                });
+
+        // Auto-capitalization toggle
+        autoCapBox = addToggleRow(
+                root,
+                getString(R.string.pref_auto_cap_title),
+                getString(R.string.pref_auto_cap_summary),
+                prefs.isAutoCapEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setAutoCapEnabled(checked);
+                    }
+                });
+
+        // Sound on keypress toggle
+        soundBox = addToggleRow(
+                root,
+                getString(R.string.pref_sound_title),
+                getString(R.string.pref_sound_summary),
+                prefs.isSoundOnKeypressEnabled(),
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setSoundOnKeypressEnabled(checked);
+                    }
+                });
+
+        // Check for updates via HoloMarket External Intent API
+        LinearLayout updateCard = createCardRow();
+        LinearLayout updateTextCol = createTextColumn();
+        updateTextCol.addView(createRowTitle(getString(R.string.pref_check_update_title)));
+        updateTextCol.addView(createRowSummary(getString(R.string.pref_check_update_summary)));
+        updateCard.addView(updateTextCol);
+
+        TextView updateArrow = new TextView(this);
+        updateArrow.setText("\u2197");
+        updateArrow.setTextColor(getResources().getColor(R.color.neotica_accent_hi));
+        updateArrow.setTextSize(18f);
+        updateArrow.setPadding(dp(10), 0, dp(4), 0);
+        updateCard.addView(updateArrow);
+
+        updateCard.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean launched = HoloMarketUpdateHelper.openAppInHoloMarket(KeyboardSettingsActivity.this);
+                if (!launched) {
+                    Toast.makeText(
+                            KeyboardSettingsActivity.this,
+                            R.string.pref_check_update_no_holomarket,
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        root.addView(updateCard, cardLayoutParams());
+
+        // Live test typing area
+        TextView testHeading = new TextView(this);
+        testHeading.setText(R.string.settings_test_heading);
+        testHeading.setTextColor(getResources().getColor(R.color.neotica_text_secondary));
+        testHeading.setTextSize(13f);
+        testHeading.setTypeface(Typeface.DEFAULT_BOLD);
+        testHeading.setPadding(dp(2), dp(12), 0, dp(6));
+        root.addView(testHeading);
+
+        EditText testInput = new EditText(this);
+        testInput.setHint(R.string.settings_test_hint);
+        testInput.setHintTextColor(getResources().getColor(R.color.neotica_text_hint));
+        testInput.setTextColor(getResources().getColor(R.color.neotica_text_primary));
+        testInput.setTextSize(14f);
+        testInput.setInputType(
+                InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                        | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        testInput.setMinLines(2);
+        testInput.setGravity(Gravity.TOP | Gravity.LEFT);
+        testInput.setBackgroundResource(R.drawable.bg_settings_input);
+        testInput.setPadding(dp(12), dp(10), dp(12), dp(10));
+        root.addView(testInput, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.FILL_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        scroll.addView(root, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.FILL_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+        setContentView(scroll);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (prefs != null) {
+            themeValueView.setText(getThemeLabel());
+            keyPreviewBox.setChecked(prefs.isKeyPreviewEnabled());
+            autoCapBox.setChecked(prefs.isAutoCapEnabled());
+            soundBox.setChecked(prefs.isSoundOnKeypressEnabled());
+        }
+    }
+
+    private String getThemeLabel() {
+        return prefs.isLightTheme()
+                ? getString(R.string.pref_theme_light)
+                : getString(R.string.pref_theme_indigo);
+    }
+
+    private interface ToggleCallback {
+        void onChanged(boolean checked);
+    }
+
+    private CheckBox addToggleRow(
+            LinearLayout parent,
+            String title,
+            String summary,
+            boolean initialValue,
+            final ToggleCallback callback) {
+        LinearLayout row = createCardRow();
+        LinearLayout textCol = createTextColumn();
+        textCol.addView(createRowTitle(title));
+        textCol.addView(createRowSummary(summary));
+        row.addView(textCol);
+
+        final CheckBox box = new CheckBox(this);
+        box.setChecked(initialValue);
+        box.setFocusable(false);
+        box.setClickable(false);
+        row.addView(box);
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean next = !box.isChecked();
+                box.setChecked(next);
+                callback.onChanged(next);
+            }
+        });
+        parent.addView(row, cardLayoutParams());
+        return box;
+    }
+
+    private LinearLayout createCardRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundResource(R.drawable.bg_settings_card);
+        int hPad = dp(12);
+        int vPad = dp(11);
+        row.setPadding(hPad, vPad, hPad, vPad);
+        row.setClickable(true);
+        row.setFocusable(true);
+        return row;
+    }
+
+    private LinearLayout createTextColumn() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.rightMargin = dp(8);
+        col.setLayoutParams(lp);
+        return col;
+    }
+
+    private TextView createRowTitle(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(getResources().getColor(R.color.neotica_text_primary));
+        tv.setTextSize(15f);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        return tv;
+    }
+
+    private TextView createRowSummary(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(getResources().getColor(R.color.neotica_text_secondary));
+        tv.setTextSize(12f);
+        tv.setPadding(0, dp(2), 0, 0);
+        return tv;
+    }
+
+    private LinearLayout.LayoutParams cardLayoutParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.FILL_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(10);
+        return lp;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * density);
+    }
+}
