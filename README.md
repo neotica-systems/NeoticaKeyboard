@@ -8,7 +8,7 @@ Ships as a single ultra-lightweight universal APK (**`minSdkVersion 4`** / Andro
 
 ## Features
 
-- **Core Layouts:** QWERTY (with single-tap Shift, double-tap Caps Lock, and auto-capitalization), **FH-LTR 2016 Abugida** (QWERTY-mapped vector keycaps with Latin sub-hints, automatic `n + g → c_ng` digraph, smart combining/standalone vowel context with Shift & long-press overrides, and `FH`/`EN` switcher), Symbols Page 1 (`?123`) & Page 2 (`=\<`) with modern currencies (`₹ ₿ ₽ ₺ € £ ¥ ¢`), Numpad (`TYPE_CLASS_NUMBER`), Phone (`TYPE_CLASS_PHONE`), Email/URL bottom-row tweaks (`.com`, `@`, `/`, `.`), and context-aware Enter actions (`Go`, `Search`, `Send`, `Next`, `Done`, `↵`).
+- **Core Layouts:** QWERTY (with single-tap Shift, double-tap Caps Lock, and auto-capitalization), **FH-LTR 2016 Abugida** (spec **v0.2.0**; QWERTY-mapped vector keycaps with Latin sub-hints, full-size word-initial vowel glyphs for A/I/U/E/O, automatic `n + g → c_ng` digraph, smart word-initial/combining vowel context with Shift & long-press overrides, and `FH`/`EN` switcher), Symbols Page 1 (`?123`) & Page 2 (`=\<`) with modern currencies (`₹ ₿ ₽ ₺ € £ ¥ ¢`), Numpad (`TYPE_CLASS_NUMBER`), Phone (`TYPE_CLASS_PHONE`), Email/URL bottom-row tweaks (`.com`, `@`, `/`, `.`), and context-aware Enter actions (`Go`, `Search`, `Send`, `Next`, `Done`, `↵`).
 - **Input Polish:** Long-press popups for top-row digits (`1`–`0`), accented Latin characters (`á é í ó ú ñ ç ü`, etc.), FH-LTR alternate vowels/digraphs, and punctuation/currency alternates; toggleable key preview popup; press-and-hold Backspace repeat with **UTF-16 surrogate-pair & variation-selector-aware deletion**; multi-touch rollover on API 5+ (safely isolated from API 4 Dalvik verifier); optional key-click audio feedback.
 - **Categorized Emoji 17.0 Picker:** Dedicated `☺` / `ABC` toggle with persisted **Recents** plus **Smileys**, **People**, **Animals & Nature**, **Food & Drink**, **Travel & Places**, **Activities**, **Objects**, and **Symbols** — strictly single-codepoint emojis intersected with `NeoticaUI`'s `OpenMoji-Black.ttf` `cmap` so zero tofu boxes appear on Android 1.6/2.2.
 - **Neotica Indigo Design:** Custom `Canvas`-drawn keyboard matching `NeoticaUI` (`#181633` / `#1f1c42` background, `#788acc` hairline & accent, `#292653` keycaps, `#f8f9ff` labels), plus an optional **Light** theme.
@@ -32,7 +32,7 @@ python3 scripts/generate-emoji-catalog.py \
   --font ../NeoticaUI/fonts/OpenMoji-Black.ttf \
   --out app/src/main/java/id/neotica/keyboard/layout/EmojiCatalog.java
 
-# FH-LTR 2016 vector keycaps (from neotica-systems/fh-ltr)
+# FH-LTR 2016 v0.2.0 vector keycaps (from neotica-systems/fh-ltr)
 python3 scripts/generate-fhltr-glyphs.py \
   --spec ../fh-ltr/fh_ltr_2016_spec.json \
   --out app/src/main/java/id/neotica/keyboard/layout/FhltrGlyphs.java
