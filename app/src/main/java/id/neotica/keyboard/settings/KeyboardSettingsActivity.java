@@ -31,6 +31,7 @@ public final class KeyboardSettingsActivity extends Activity {
     private CheckBox autoCapBox;
     private CheckBox soundBox;
     private CheckBox fhltrBox;
+    private CheckBox launcherIconBox;
     private float density;
 
     @Override
@@ -138,7 +139,7 @@ public final class KeyboardSettingsActivity extends Activity {
                     }
                 });
 
-        // FH-LTR 2016 script toggle
+        // Dedicated toggle to show/hide the FH switch button on the keyboard
         fhltrBox = addToggleRow(
                 root,
                 getString(R.string.pref_fhltr_title),
@@ -148,6 +149,22 @@ public final class KeyboardSettingsActivity extends Activity {
                     @Override
                     public void onChanged(boolean checked) {
                         prefs.setFhltrEnabled(checked);
+                    }
+                });
+
+        // Dedicated toggle to show/hide Neotica Keyboard app icon on Home screen
+        boolean iconVisible = LauncherIconHelper.isLauncherIconVisible(this);
+        prefs.setShowLauncherIcon(iconVisible);
+        launcherIconBox = addToggleRow(
+                root,
+                getString(R.string.pref_launcher_icon_title),
+                getString(R.string.pref_launcher_icon_summary),
+                iconVisible,
+                new ToggleCallback() {
+                    @Override
+                    public void onChanged(boolean checked) {
+                        prefs.setShowLauncherIcon(checked);
+                        LauncherIconHelper.setLauncherIconVisible(KeyboardSettingsActivity.this, checked);
                     }
                 });
 
@@ -228,6 +245,7 @@ public final class KeyboardSettingsActivity extends Activity {
             autoCapBox.setChecked(prefs.isAutoCapEnabled());
             soundBox.setChecked(prefs.isSoundOnKeypressEnabled());
             fhltrBox.setChecked(prefs.isFhltrEnabled());
+            launcherIconBox.setChecked(LauncherIconHelper.isLauncherIconVisible(this));
         }
     }
 

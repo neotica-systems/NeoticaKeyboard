@@ -100,6 +100,10 @@ public class KeyboardLayoutsTest {
                 KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true));
         assertTrue(qwertyWithFhltr.contains("FH"));
 
+        Set<String> qwertyWithoutFhltr = collectLabels(KeyboardLayouts.build(
+                KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", false));
+        assertTrue(!qwertyWithoutFhltr.contains("FH"));
+
         KeyboardSpec fhltr = KeyboardLayouts.build(
                 KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true);
         assertEquals(KeyboardLayouts.MODE_FHLTR, fhltr.mode);
@@ -113,6 +117,34 @@ public class KeyboardLayoutsTest {
         assertTrue(fhltrLabels.contains(String.valueOf((char) FhltrGlyphs.V_A)));
         assertTrue(fhltrLabels.contains(String.valueOf((char) FhltrGlyphs.P_PERIOD)));
         assertTrue(fhltrLabels.contains(String.valueOf((char) FhltrGlyphs.P_COMMA)));
+    }
+
+    @Test
+    public void emojiKeyHasSettingsLongPressPopupAcrossModes() {
+        KeyboardSpec[] specs = new KeyboardSpec[]{
+                KeyboardLayouts.build(KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true),
+                KeyboardLayouts.build(KeyboardLayouts.MODE_QWERTY, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", false),
+                KeyboardLayouts.build(KeyboardLayouts.MODE_FHLTR, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true),
+                KeyboardLayouts.build(KeyboardLayouts.MODE_SYMBOLS_1, KeyboardLayouts.VARIANT_NORMAL, "\u21B5", true),
+        };
+        for (int i = 0; i < specs.length; i++) {
+            KeySpec emoji = findByCode(specs[i], KeyboardLayouts.KEYCODE_EMOJI);
+            assertNotNull("Expected emoji key in mode " + specs[i].mode, emoji);
+            assertTrue("Expected long-press popups on emoji key", emoji.hasPopups());
+            assertEquals(KeyboardLayouts.POPUP_LABEL_SETTINGS, emoji.popups[0]);
+        }
+    }
+
+    private static KeySpec findByCode(KeyboardSpec spec, int code) {
+        for (int r = 0; r < spec.rows.length; r++) {
+            KeySpec[] keys = spec.rows[r].keys;
+            for (int c = 0; c < keys.length; c++) {
+                if (keys[c].code == code) {
+                    return keys[c];
+                }
+            }
+        }
+        return null;
     }
 
     private static Set<String> collectLabels(KeyboardSpec spec) {

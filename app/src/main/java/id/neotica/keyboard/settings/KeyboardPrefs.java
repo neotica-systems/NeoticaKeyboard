@@ -23,6 +23,7 @@ public final class KeyboardPrefs {
     public static final String KEY_AUTO_CAP = "auto_capitalization";
     public static final String KEY_SOUND_ON_KEYPRESS = "sound_on_keypress";
     public static final String KEY_FHLTR_ENABLED = "fhltr_enabled";
+    public static final String KEY_SHOW_LAUNCHER_ICON = "show_launcher_icon";
     public static final String KEY_RECENT_EMOJIS = "recent_emojis";
 
     public static final int MAX_RECENT_EMOJIS = 32;
@@ -77,6 +78,14 @@ public final class KeyboardPrefs {
 
     public void setFhltrEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_FHLTR_ENABLED, enabled).commit();
+    }
+
+    public boolean isShowLauncherIcon() {
+        return prefs.getBoolean(KEY_SHOW_LAUNCHER_ICON, true);
+    }
+
+    public void setShowLauncherIcon(boolean enabled) {
+        prefs.edit().putBoolean(KEY_SHOW_LAUNCHER_ICON, enabled).commit();
     }
 
     public int[] getRecentEmojis() {

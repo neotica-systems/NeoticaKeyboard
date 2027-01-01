@@ -91,16 +91,22 @@ public final class KeyPopupWindow {
         alternates = items;
         selectedIndex = 0;
 
-        boolean wideItems = false;
+        int maxItemLen = 1;
         for (int i = 0; i < items.length; i++) {
-            if (items[i].length() > 1) {
-                wideItems = true;
-                break;
+            if (items[i] != null && !FhltrGlyphRenderer.isFhltrLabel(items[i]) && items[i].length() > maxItemLen) {
+                maxItemLen = items[i].length();
             }
         }
 
         int pad = dp(4);
-        int desiredCellW = wideItems ? dp(48) : dp(34);
+        int desiredCellW;
+        if (maxItemLen >= 6) {
+            desiredCellW = dp(86);
+        } else if (maxItemLen > 1) {
+            desiredCellW = dp(52);
+        } else {
+            desiredCellW = dp(34);
+        }
         int maxPopupW = Math.max(dp(120), anchor.getWidth() - dp(8));
         cellWidthPx = Math.min(desiredCellW, Math.max(dp(24), (maxPopupW - pad * 2) / items.length));
         int w = cellWidthPx * items.length + pad * 2;

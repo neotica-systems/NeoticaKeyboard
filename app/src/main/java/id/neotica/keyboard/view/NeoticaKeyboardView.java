@@ -372,7 +372,8 @@ public final class NeoticaKeyboardView extends View {
             float x = rect.right - 3f * density;
             float y = rect.top - fm.ascent + 1.5f * density;
             canvas.drawText(spec.hint, x, y, hintPaint);
-        } else if (spec.hasPopups() && spec.type == KeyboardLayouts.TYPE_CHAR) {
+        } else if (spec.hasPopups()
+                && (spec.type == KeyboardLayouts.TYPE_CHAR || spec.code == KeyboardLayouts.KEYCODE_EMOJI)) {
             hintPaint.setColor(theme.textHint);
             float dotR = Math.max(1f, 1.15f * density);
             canvas.drawCircle(rect.right - 4.5f * density, rect.top + 4.5f * density, dotR, hintPaint);
@@ -610,8 +611,17 @@ public final class NeoticaKeyboardView extends View {
 
     private void onPointerUp(float x, float y) {
         if (popupWindow.isShowingAlternates()) {
+            KeyBounds origin = pressedKey;
             String chosen = popupWindow.getSelectedAlternate();
             clearPressedState();
+            if (origin != null
+                    && origin.spec.code == KeyboardLayouts.KEYCODE_EMOJI
+                    && KeyboardLayouts.POPUP_LABEL_SETTINGS.equals(chosen)) {
+                if (listener != null) {
+                    listener.onKey(KeyboardLayouts.KEYCODE_OPEN_SETTINGS, null);
+                }
+                return;
+            }
             if (chosen != null && chosen.length() > 0 && listener != null) {
                 listener.onText(chosen);
             }

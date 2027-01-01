@@ -33,8 +33,11 @@ jobs:
             mkdir -p "$HOME/.android"
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > "$HOME/.android/debug.keystore"
             echo "Persistent signing keystore loaded."
+          elif [ "$GITHUB_REF_TYPE" = "tag" ] || [ "${{ inputs.publish_release }}" = "true" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret is required for tagged/published releases." >&2
+            exit 1
           else
-            echo "WARN: KEYSTORE_BASE64 is not set; using default debug keystore."
+            echo "WARN: KEYSTORE_BASE64 is not set; using default debug keystore for dry-run."
           fi
 
       - name: Cache Android SDK (API 24)
