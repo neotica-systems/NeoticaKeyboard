@@ -92,37 +92,46 @@ public class FhltrComposerTest {
     }
 
     @Test
-    public void secondVowelAfterInitialVowelUsesCombiningMark() {
+    public void secondVowelAfterInitialVowelUsesFullInitialGlyph() {
         String afterInitA = String.valueOf((char) FhltrGlyphs.S_A_INIT);
         String afterInitI = String.valueOf((char) FhltrGlyphs.S_I_INIT);
         String afterInitO = String.valueOf((char) FhltrGlyphs.S_O_INIT);
-        assertTrue(FhltrComposer.isCombinableContext(afterInitA));
-        assertTrue(FhltrComposer.isCombinableContext(afterInitI));
-        assertTrue(FhltrComposer.isCombinableContext(afterInitO));
+        assertFalse(FhltrComposer.isCombinableContext(afterInitA));
+        assertFalse(FhltrComposer.isCombinableContext(afterInitI));
+        assertFalse(FhltrComposer.isCombinableContext(afterInitO));
 
-        // A second vowel after initial A/U/E/O stacks directly above (combining mark).
-        assertEquals(String.valueOf((char) FhltrGlyphs.V_I),
+        // Vowels never stack: a second vowel after an initial vowel uses its full-size form.
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_I_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_I, false, afterInitA).textToCommit);
-        assertEquals(String.valueOf((char) FhltrGlyphs.V_E),
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_E_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_E, false, afterInitA).textToCommit);
-        assertEquals(String.valueOf((char) FhltrGlyphs.V_U),
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_U_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_U, false, afterInitO).textToCommit);
-
-        // After initial I the following vowel occupies the top-right floating mark slot
-        // (still emitted as the combining vowel glyph).
-        assertEquals(String.valueOf((char) FhltrGlyphs.V_A),
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_A_INIT),
                 FhltrComposer.composeKey(FhltrGlyphs.V_A, false, afterInitI).textToCommit);
     }
 
     @Test
-    public void midWordHiatusUsesFloatingMark() {
-        String afterMark = String.valueOf((char) FhltrGlyphs.V_E);
-        assertTrue(FhltrComposer.isCombinableContext(afterMark));
-        assertEquals(String.valueOf((char) FhltrGlyphs.V_O),
-                FhltrComposer.composeKey(FhltrGlyphs.V_O, false, afterMark).textToCommit);
-        assertEquals(String.valueOf((char) FhltrGlyphs.V_A),
-                FhltrComposer.composeKey(FhltrGlyphs.V_A, false,
-                        String.valueOf((char) FhltrGlyphs.V_I)).textToCommit);
+    public void vowelAfterCombiningVowelUsesFullInitialGlyph() {
+        String afterMarkE = String.valueOf((char) FhltrGlyphs.V_E);
+        String afterMarkI = String.valueOf((char) FhltrGlyphs.V_I);
+        assertFalse(FhltrComposer.isCombinableContext(afterMarkE));
+        assertFalse(FhltrComposer.isCombinableContext(afterMarkI));
+
+        // Mid-word hiatus cannot stack on the existing vowel; the second vowel is full-size.
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_O_INIT),
+                FhltrComposer.composeKey(FhltrGlyphs.V_O, false, afterMarkE).textToCommit);
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_A_INIT),
+                FhltrComposer.composeKey(FhltrGlyphs.V_A, false, afterMarkI).textToCommit);
+
+        // b + a + i -> c_b + v_a + s_i_init (first vowel attaches to the consonant,
+        // the second vowel cannot stack on v_a and becomes the full initial glyph).
+        String afterB = String.valueOf((char) FhltrGlyphs.C_B);
+        FhltrComposer.CommitAction a = FhltrComposer.composeKey(FhltrGlyphs.V_A, false, afterB);
+        assertEquals(String.valueOf((char) FhltrGlyphs.V_A), a.textToCommit);
+        String beforeI = afterB + a.textToCommit;
+        assertEquals(String.valueOf((char) FhltrGlyphs.S_I_INIT),
+                FhltrComposer.composeKey(FhltrGlyphs.V_I, false, beforeI).textToCommit);
     }
 
     @Test

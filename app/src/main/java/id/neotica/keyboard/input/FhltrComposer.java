@@ -7,20 +7,23 @@ import id.neotica.keyboard.layout.FhltrGlyphs;
 /**
  * Smart context-aware composer for the FH-LTR 2016 left-to-right abugida script.
  *
- * <p>Implements the canonical v0.2.0 composition rules from {@code fh_ltr_2016_spec.json}:
+ * <p>Implements the FH-LTR 2016 v0.2.0 composition rules from {@code fh_ltr_2016_spec.json}
+ * together with the no-vowel-stacking rule:
  * <ul>
  *   <li>Digraph {@code n + g -> c_ng (U+E015)}: typing {@code G} immediately after
  *       {@code N (U+E00D)} replaces {@code U+E00D} with {@code U+E015}.</li>
  *   <li>Word-initial vowels ({@code a, i, u, e, o}) emit their full-size consonant-sized
  *       glyphs: {@code s_a_init U+E037}, {@code s_i_init U+E038}, {@code s_u_init U+E035},
  *       {@code s_e_init U+E036}, {@code s_o_init U+E000}.</li>
- *   <li>After a consonant base, a full-size initial-vowel glyph, or a floating/combining mark,
- *       vowels emit combining diacritics ({@code v_a..v_u U+E030..U+E034}) that stack above the
- *       preceding glyph (mid-word hiatus uses the floating-mark form). After {@code s_i_init}
- *       the following combining vowel occupies the top-right floating-mark slot.</li>
- *   <li>Shift flips the context choice: after a consonant base it forces the full-size initial
- *       glyph, at word start it forces the combining/floating mark, and on {@code N}/{@code G}
- *       it emits {@code c_ng} directly.</li>
+ *   <li>Combining diacritics ({@code v_a..v_u U+E030..U+E034}) attach <em>only</em> after a
+ *       consonant base. A vowel can never be stacked onto another vowel: when the preceding
+ *       glyph is already a vowel (combining mark or full-size initial-vowel glyph), the new
+ *       vowel is emitted as its full-size initial-vowel glyph instead (e.g. {@code b + a + i}
+ *       becomes {@code c_b + v_a + s_i_init}; {@code a + i} becomes
+ *       {@code s_a_init + s_i_init}).</li>
+ *   <li>Shift flips the context choice as a manual override: after a consonant base it forces
+ *       the full-size initial glyph, at word start it forces the combining mark, and on
+ *       {@code N}/{@code G} it emits {@code c_ng} directly.</li>
  * </ul>
  */
 public final class FhltrComposer {
@@ -39,18 +42,16 @@ public final class FhltrComposer {
     private FhltrComposer() {}
 
     /**
-     * Returns true if {@code textBeforeCursor} ends with an FH-LTR glyph that a following vowel
-     * can attach to or stack after: a consonant base, a full-size initial vowel, or a
-     * combining/floating vowel mark.
+     * Returns true only when {@code textBeforeCursor} ends with an FH-LTR consonant base.
+     * Vowels never stack: after an initial-vowel glyph or a combining vowel, the next vowel
+     * uses its full-size initial-vowel glyph instead of a combining mark.
      */
     public static boolean isCombinableContext(CharSequence textBeforeCursor) {
         if (textBeforeCursor == null || textBeforeCursor.length() == 0) {
             return false;
         }
         char prev = textBeforeCursor.charAt(textBeforeCursor.length() - 1);
-        return FhltrGlyphs.isConsonantBase(prev)
-                || FhltrGlyphs.isInitialVowel(prev)
-                || FhltrGlyphs.isCombiningVowel(prev);
+        return FhltrGlyphs.isConsonantBase(prev);
     }
 
     private static int initialVowelGlyphFor(int vowelCodePoint) {
