@@ -1,0 +1,136 @@
+name: Release APK
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish GitHub Release (creates tag v<versionName>)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish NeoticaKeyboard APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Seed signing keystore
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            mkdir -p "$HOME/.android"
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > "$HOME/.android/debug.keystore"
+            echo "Persistent signing keystore loaded."
+          else
+            echo "WARN: KEYSTORE_BASE64 is not set; using default debug keystore."
+          fi
+
+      - name: Cache Android SDK (API 24)
+        id: cache-android-sdk
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/android-sdk
+          key: ${{ runner.os }}-android-sdk-24-25.0.0-v1
+
+      - name: Install SDK platform 24 & build-tools 25.0.0
+        if: steps.cache-android-sdk.outputs.cache-hit != 'true'
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="${{ runner.temp }}/android-sdk" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="${{ runner.temp }}/android-sdk" "platforms;android-24" "build-tools;25.0.0"
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v6
+        with:
+          java-version: '8'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Resolve version and artifact name
+        id: version
+        run: |
+          VERSION=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' app/build.gradle)
+          if [ -z "$VERSION" ]; then
+            echo "Could not read versionName from app/build.gradle" >&2
+            exit 1
+          fi
+          TAG="v$VERSION"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk-name=NeoticaKeyboard-${TAG}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests & build release APK
+        env:
+          ANDROID_HOME: ${{ runner.temp }}/android-sdk
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew test assembleRelease --no-daemon --stacktrace; then
+              exit 0
+            fi
+            echo "Build attempt $attempt failed; retrying in 15s..." >&2
+            sleep 15
+          done
+          exit 1
+
+      - name: Verify APK signature, DEX 035, SDK levels, and stage checksums
+        env:
+          ANDROID_HOME: ${{ runner.temp }}/android-sdk
+        run: |
+          APK=app/build/outputs/apk/app-release.apk
+          test -f "$APK"
+          "$ANDROID_HOME/build-tools/25.0.0/apksigner" verify --print-certs "$APK"
+          BADGING=$("$ANDROID_HOME/build-tools/25.0.0/aapt" dump badging "$APK")
+          echo "$BADGING" | grep -q "sdkVersion:'4'" || { echo "Expected minSdkVersion 4"; echo "$BADGING"; exit 1; }
+          echo "$BADGING" | grep -q "targetSdkVersion:'24'" || { echo "Expected targetSdkVersion 24"; echo "$BADGING"; exit 1; }
+          python3 - "$APK" <<'PY'
+          import os, sys, zipfile
+          apk = sys.argv[1]
+          size = os.path.getsize(apk)
+          assert size < 512000, f"APK too large: {size} bytes (>= 500 KB)"
+          with zipfile.ZipFile(apk) as zf:
+              dex_magic = zf.read("classes.dex")[:8]
+              assert dex_magic == b"dex\n035\x00", f"Unexpected DEX magic: {dex_magic!r}"
+              names = zf.namelist()
+              has_sf = any(n.startswith("META-INF/") and n.endswith(".SF") for n in names)
+              has_sig = any(n.startswith("META-INF/") and (n.endswith(".RSA") or n.endswith(".DSA") or n.endswith(".EC")) for n in names)
+              assert has_sf and has_sig, f"Missing JAR v1 signature entries"
+          print(f"Verified Release APK: {apk} ({size} bytes), DEX 035, minSdk 4, targetSdk 24, JAR v1 signed")
+          PY
+          mkdir -p dist
+          cp "$APK" "dist/${{ steps.version.outputs.apk-name }}"
+          (cd dist && sha256sum "${{ steps.version.outputs.apk-name }}" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.apk-name }}
+          path: dist/*
+          retention-days: 90
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag' || inputs.publish_release == true
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: NeoticaKeyboard ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/${{ steps.version.outputs.apk-name }}
+            dist/SHA256SUMS.txt
