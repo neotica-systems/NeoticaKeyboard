@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate EmojiCatalog.java from Unicode Emoji 17.0 emoji-test.txt intersected
+"""Generate LegacyEmojiCatalog.java from Unicode Emoji 17.0 emoji-test.txt intersected
 with NeoticaUI's OpenMoji-Black.ttf cmap.
 
 Rules enforced for Android 1.6 (Donut) / 2.2 (Froyo) Skia compatibility:
@@ -162,7 +162,7 @@ def generate_java(categories: dict, font_cps: set) -> str:
         " * modifiers, keycap sequences, and PUA glyphs so Android 1.6-2.2 Skia renders",
         " * every entry without tofu boxes.",
         " */",
-        "public final class EmojiCatalog {",
+        "final class LegacyEmojiCatalog {",
         "",
         "    public static final int CATEGORY_RECENTS = 0;",
         "    public static final int CATEGORY_SMILEYS = 1;",
@@ -212,7 +212,7 @@ def generate_java(categories: dict, font_cps: set) -> str:
         "        SYMBOLS,",
         "    };",
         "",
-        "    private EmojiCatalog() {}",
+        "    private LegacyEmojiCatalog() {}",
         "",
         "    /** Returns the codepoints for a non-Recents category (index 1..8). */",
         "    public static int[] getStaticCategory(int categoryIndex) {",
@@ -266,9 +266,9 @@ def main() -> int:
             "neotica",
             "keyboard",
             "layout",
-            "EmojiCatalog.java",
+            "LegacyEmojiCatalog.java",
         ),
-        help="Output path for EmojiCatalog.java",
+        help="Output path for LegacyEmojiCatalog.java",
     )
     args = parser.parse_args()
 

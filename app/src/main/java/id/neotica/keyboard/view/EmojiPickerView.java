@@ -30,7 +30,7 @@ import id.neotica.keyboard.layout.EmojiSkinTones;
 public final class EmojiPickerView extends LinearLayout {
 
     public interface OnEmojiActionListener {
-        void onEmojiSelected(int codePoint, int skinToneIndex);
+        void onEmojiSelected(String baseEmoji, int skinToneIndex);
         void onBackspace();
         void onBackToKeyboard();
     }
@@ -44,7 +44,8 @@ public final class EmojiPickerView extends LinearLayout {
     private KeyboardTheme theme = KeyboardTheme.INDIGO;
     private OnEmojiActionListener listener;
     private int currentCategory = EmojiCatalog.CATEGORY_SMILEYS;
-    private int[] recentEmojis = new int[0];
+    private String[] recentEmojis = new String[0];
+    private boolean fullCatalogEnabled = false;
     private int targetHeightPx;
 
     public EmojiPickerView(Context context) {
@@ -96,7 +97,16 @@ public final class EmojiPickerView extends LinearLayout {
     }
 
     public void setSkinToneState(boolean supported, int preferredTone) {
+        boolean modeChanged = this.fullCatalogEnabled != supported;
+        this.fullCatalogEnabled = supported;
+        tabBar.setCatalogMode(supported);
         gridView.setSkinToneState(supported, preferredTone);
+        if (modeChanged) {
+            if (currentCategory >= EmojiCatalog.getCategoryCount(supported)) {
+                currentCategory = EmojiCatalog.CATEGORY_SMILEYS;
+            }
+            selectCategory(currentCategory);
+        }
     }
 
     public void setLongPressDelayMs(long delayMs) {
@@ -107,8 +117,8 @@ public final class EmojiPickerView extends LinearLayout {
         gridView.cancelSkinLongPress();
     }
 
-    public void setRecentEmojis(int[] recents) {
-        this.recentEmojis = recents != null ? recents : new int[0];
+    public void setRecentEmojis(String[] recents) {
+        this.recentEmojis = recents != null ? recents : new String[0];
         if (currentCategory == EmojiCatalog.CATEGORY_RECENTS) {
             gridView.setEmojis(this.recentEmojis, true);
         }
@@ -123,7 +133,8 @@ public final class EmojiPickerView extends LinearLayout {
     }
 
     public void selectCategory(int category) {
-        if (category < 0 || category >= EmojiCatalog.CATEGORY_COUNT) {
+        int count = EmojiCatalog.getCategoryCount(fullCatalogEnabled);
+        if (category < 0 || category >= count) {
             category = EmojiCatalog.CATEGORY_SMILEYS;
         }
         this.currentCategory = category;
@@ -132,7 +143,7 @@ public final class EmojiPickerView extends LinearLayout {
         if (category == EmojiCatalog.CATEGORY_RECENTS) {
             gridView.setEmojis(recentEmojis, true);
         } else {
-            gridView.setEmojis(EmojiCatalog.getStaticCategory(category), false);
+            gridView.setEmojis(EmojiCatalog.getCategoryEmojis(category, fullCatalogEnabled), false);
         }
         scrollView.scrollTo(0, 0);
     }
@@ -153,6 +164,7 @@ public final class EmojiPickerView extends LinearLayout {
         private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private KeyboardTheme barTheme = KeyboardTheme.INDIGO;
         private int selectedCategory = EmojiCatalog.CATEGORY_SMILEYS;
+        private boolean fullCatalog = false;
 
         CategoryTabBar(Context context, float density) {
             super(context);
@@ -173,6 +185,11 @@ public final class EmojiPickerView extends LinearLayout {
             invalidate();
         }
 
+        void setCatalogMode(boolean full) {
+            this.fullCatalog = full;
+            invalidate();
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             float w = getWidth();
@@ -186,7 +203,8 @@ public final class EmojiPickerView extends LinearLayout {
             float hairline = Math.max(1f, density);
             canvas.drawRect(0f, 0f, w, hairline, dividerPaint);
 
-            int count = EmojiCatalog.CATEGORY_COUNT;
+            int count = EmojiCatalog.getCategoryCount(fullCatalog);
+            String[] icons = EmojiCatalog.getCategoryIcons(fullCatalog);
             float tabW = w / count;
             iconPaint.setTextSize(Math.min(tabW * 0.56f, 17f * density));
             Paint.FontMetrics fm = iconPaint.getFontMetrics();
@@ -196,8 +214,7 @@ public final class EmojiPickerView extends LinearLayout {
                 float left = i * tabW;
                 boolean active = (i == selectedCategory);
                 iconPaint.setColor(active ? barTheme.textPrimary : barTheme.textHint);
-                String glyph = EmojiCatalog.toEmojiString(EmojiCatalog.CATEGORY_ICON_CODEPOINTS[i]);
-                canvas.drawText(glyph, left + tabW / 2f, baseline, iconPaint);
+                canvas.drawText(icons[i], left + tabW / 2f, baseline, iconPaint);
 
                 if (active) {
                     float indH = Math.max(2f, 2.5f * density);
@@ -211,8 +228,9 @@ public final class EmojiPickerView extends LinearLayout {
             if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_UP) {
                 float w = getWidth();
                 if (w > 0) {
-                    int idx = (int) (event.getX() / (w / EmojiCatalog.CATEGORY_COUNT));
-                    idx = Math.max(0, Math.min(EmojiCatalog.CATEGORY_COUNT - 1, idx));
+                    int count = EmojiCatalog.getCategoryCount(fullCatalog);
+                    int idx = (int) (event.getX() / (w / count));
+                    idx = Math.max(0, Math.min(count - 1, idx));
                     if (event.getAction() == MotionEvent.ACTION_UP && idx != selectedCategory) {
                         selectCategory(idx);
                     }
@@ -234,7 +252,7 @@ public final class EmojiPickerView extends LinearLayout {
         private final String emptyText;
 
         private KeyboardTheme gridTheme = KeyboardTheme.INDIGO;
-        private int[] emojis = new int[0];
+        private String[] emojis = new String[0];
         private boolean isRecentsTab = false;
         private int columns = 8;
         private int cellSizePx = 1;
@@ -302,8 +320,8 @@ public final class EmojiPickerView extends LinearLayout {
             longPressCellIndex = -1;
         }
 
-        private int effectiveToneForBase(int baseCodePoint) {
-            if (skinToneSupported && EmojiSkinTones.supportsSkinTones(baseCodePoint)) {
+        private int effectiveToneForBase(String baseEmoji) {
+            if (skinToneSupported && EmojiSkinTones.supportsSkinTones(baseEmoji)) {
                 return preferredSkinTone;
             }
             return EmojiSkinTones.TONE_DEFAULT;
@@ -313,7 +331,7 @@ public final class EmojiPickerView extends LinearLayout {
             if (!skinToneSupported || longPressCellIndex < 0 || longPressCellIndex >= emojis.length) {
                 return;
             }
-            int base = emojis[longPressCellIndex];
+            String base = emojis[longPressCellIndex];
             if (!EmojiSkinTones.supportsSkinTones(base)) {
                 return;
             }
@@ -336,9 +354,9 @@ public final class EmojiPickerView extends LinearLayout {
             invalidate();
         }
 
-        void setEmojis(int[] emojis, boolean isRecentsTab) {
+        void setEmojis(String[] emojis, boolean isRecentsTab) {
             cancelSkinLongPress();
-            this.emojis = emojis != null ? emojis : new int[0];
+            this.emojis = emojis != null ? emojis : new String[0];
             this.isRecentsTab = isRecentsTab;
             this.pressedIndex = -1;
             requestLayout();
@@ -397,10 +415,10 @@ public final class EmojiPickerView extends LinearLayout {
                         cellRect.set(left + pad, top + pad, left + cellW - pad, top + cellH - pad);
                         canvas.drawRoundRect(cellRect, radius, radius, pressedPaint);
                     }
-                    int base = emojis[idx];
+                    String base = emojis[idx];
                     String s = skinToneSupported
                             ? EmojiSkinTones.getEmoji(base, effectiveToneForBase(base))
-                            : EmojiCatalog.toEmojiString(base);
+                            : base;
                     canvas.drawText(s, left + cellW / 2f, top + cellH / 2f + textCenterOffset, emojiPaint);
                 }
             }
@@ -460,7 +478,7 @@ public final class EmojiPickerView extends LinearLayout {
                 pressedIndex = -1;
                 invalidate();
                 if (idx >= 0 && idx < emojis.length && listener != null) {
-                    int base = emojis[idx];
+                    String base = emojis[idx];
                     listener.onEmojiSelected(base, effectiveToneForBase(base));
                 }
                 return true;

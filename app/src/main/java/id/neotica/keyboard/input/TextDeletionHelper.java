@@ -7,24 +7,37 @@ import android.view.inputmethod.InputConnection;
 import id.neotica.keyboard.compat.InputConnectionCompat;
 
 /**
- * UTF-16 surrogate-pair and variation-selector aware Backspace helper.
+ * UTF-16 surrogate-pair, emoji-sequence, and variation-selector aware Backspace helper.
  *
  * <p>On Android 1.6-2.2, blindly calling {@code deleteSurroundingText(1, 0)} splits
- * supplementary Unicode codepoints (all Emoji 17.0 glyphs above U+FFFF) in half,
- * leaving an orphaned high surrogate in the text buffer. This helper inspects up to
- * 3 UTF-16 code units before the cursor so surrogate pairs and trailing variation
- * selectors (U+FE0E / U+FE0F) are always deleted atomically.
+ * supplementary Unicode codepoints above U+FFFF in half, leaving an orphaned surrogate
+ * in the text buffer. This helper inspects up to 64 UTF-16 code units before the cursor
+ * and deletes one complete logical emoji/character atomically:
+ * <ul>
+ *   <li>surrogate pairs and trailing variation selectors (U+FE0E/U+FE0F)</li>
+ *   <li>Fitzpatrick skin-tone sequences (base + U+1F3FB..U+1F3FF)</li>
+ *   <li>keycap sequences (base + optional VS16 + U+20E3)</li>
+ *   <li>regional-indicator flags (two U+1F1E6..U+1F1FF pairs)</li>
+ *   <li>tag-sequence subdivision flags (U+1F3F4 + tags + U+E007F)</li>
+ *   <li>ZWJ sequences (joined components around U+200D)</li>
+ * </ul>
  */
 public final class TextDeletionHelper {
 
     public static final char VARIATION_SELECTOR_TEXT = '\uFE0E';
     public static final char VARIATION_SELECTOR_EMOJI = '\uFE0F';
+    public static final char ZERO_WIDTH_JOINER = '\u200D';
+    public static final char KEYCAP_COMBINING = '\u20E3';
 
     public static final int SKIN_TONE_LIGHT = 0x1F3FB;
     public static final int SKIN_TONE_MEDIUM_LIGHT = 0x1F3FC;
     public static final int SKIN_TONE_MEDIUM = 0x1F3FD;
     public static final int SKIN_TONE_MEDIUM_DARK = 0x1F3FE;
     public static final int SKIN_TONE_DARK = 0x1F3FF;
+    public static final int BLACK_FLAG = 0x1F3F4;
+    public static final int TAG_CANCEL = 0xE007F;
+
+    private static final int LOOKBEHIND_CODE_UNITS = 64;
 
     private TextDeletionHelper() {}
 
@@ -32,61 +45,110 @@ public final class TextDeletionHelper {
         return codePoint >= SKIN_TONE_LIGHT && codePoint <= SKIN_TONE_DARK;
     }
 
+    public static boolean isRegionalIndicator(int codePoint) {
+        return codePoint >= 0x1F1E6 && codePoint <= 0x1F1FF;
+    }
+
     /**
      * Computes how many UTF-16 {@code char} units to delete from the end of
-     * {@code textBeforeCursor} to remove one logical character or emoji.
-     *
-     * <p>Skin-tone emoji sequences (base emoji, optional variation selector, Fitzpatrick
-     * modifier) are treated as one logical unit so Backspace removes the whole emoji.
+     * {@code textBeforeCursor} to remove one logical character or emoji sequence.
      */
     public static int computeDeleteLength(CharSequence textBeforeCursor) {
         if (textBeforeCursor == null || textBeforeCursor.length() == 0) {
             return 1;
         }
-
         int end = textBeforeCursor.length();
-        int trailingCodePoint = codePointBefore(textBeforeCursor, end);
-        if (isSkinToneModifier(trailingCodePoint)) {
-            int deleteLen = charCount(trailingCodePoint);
-            int remaining = end - deleteLen;
-            if (remaining > 0) {
-                char prev = textBeforeCursor.charAt(remaining - 1);
+        int pos = consumeTrailingComponent(textBeforeCursor, end);
+        while (pos > 0 && textBeforeCursor.charAt(pos - 1) == ZERO_WIDTH_JOINER) {
+            int next = consumeTrailingComponent(textBeforeCursor, pos - 1);
+            if (next >= pos - 1) {
+                break;
+            }
+            pos = next;
+        }
+        int deleteLen = end - pos;
+        return deleteLen > 0 ? deleteLen : 1;
+    }
+
+    /**
+     * Consumes one non-ZWJ-joined emoji component ending at {@code end} and returns the new
+     * index (exclusive) before that component.
+     */
+    private static int consumeTrailingComponent(CharSequence text, int end) {
+        if (end <= 0) {
+            return end;
+        }
+        int pos = end;
+        int lastCodePoint = codePointBefore(text, pos);
+
+        if (isSkinToneModifier(lastCodePoint)) {
+            pos -= charCount(lastCodePoint);
+            if (pos > 0) {
+                char prev = text.charAt(pos - 1);
                 if (prev == VARIATION_SELECTOR_EMOJI || prev == VARIATION_SELECTOR_TEXT) {
-                    deleteLen += 1;
-                    remaining -= 1;
+                    pos--;
                 }
             }
-            if (remaining > 0) {
-                int baseCodePoint = codePointBefore(textBeforeCursor, remaining);
+            if (pos > 0) {
+                int baseCodePoint = codePointBefore(text, pos);
                 // Skin-tone modifiers follow emoji bases (symbol planes); avoid consuming
                 // preceding ASCII/whitespace in malformed standalone modifier text.
                 if (baseCodePoint >= 0x2000) {
-                    deleteLen += charCount(baseCodePoint);
+                    pos -= charCount(baseCodePoint);
                 }
             }
-            return deleteLen;
+            return pos;
         }
 
-        int deleteLen = 0;
-
-        char last = textBeforeCursor.charAt(end - 1);
-        if (last == VARIATION_SELECTOR_EMOJI || last == VARIATION_SELECTOR_TEXT) {
-            deleteLen += 1;
-            end -= 1;
-            if (end == 0) {
-                return deleteLen;
+        if (lastCodePoint == KEYCAP_COMBINING) {
+            pos -= charCount(lastCodePoint);
+            if (pos > 0) {
+                char prev = text.charAt(pos - 1);
+                if (prev == VARIATION_SELECTOR_EMOJI || prev == VARIATION_SELECTOR_TEXT) {
+                    pos--;
+                }
             }
+            if (pos > 0) {
+                pos -= charCount(codePointBefore(text, pos));
+            }
+            return pos;
         }
 
-        if (end >= 2
-                && Character.isLowSurrogate(textBeforeCursor.charAt(end - 1))
-                && Character.isHighSurrogate(textBeforeCursor.charAt(end - 2))) {
-            deleteLen += 2;
-        } else {
-            deleteLen += 1;
+        if (lastCodePoint == TAG_CANCEL) {
+            pos -= charCount(lastCodePoint);
+            while (pos > 0) {
+                int cp = codePointBefore(text, pos);
+                if (cp >= 0xE0020 && cp <= 0xE007E) {
+                    pos -= charCount(cp);
+                } else {
+                    break;
+                }
+            }
+            if (pos > 0 && codePointBefore(text, pos) == BLACK_FLAG) {
+                pos -= charCount(BLACK_FLAG);
+            }
+            return pos;
         }
 
-        return deleteLen > 0 ? deleteLen : 1;
+        if (isRegionalIndicator(lastCodePoint)) {
+            pos -= charCount(lastCodePoint);
+            if (pos > 0) {
+                int prev = codePointBefore(text, pos);
+                if (isRegionalIndicator(prev)) {
+                    pos -= charCount(prev);
+                }
+            }
+            return pos;
+        }
+
+        if (lastCodePoint == VARIATION_SELECTOR_EMOJI || lastCodePoint == VARIATION_SELECTOR_TEXT) {
+            pos -= charCount(lastCodePoint);
+            if (pos <= 0) {
+                return pos;
+            }
+            lastCodePoint = codePointBefore(text, pos);
+        }
+        return pos - charCount(lastCodePoint);
     }
 
     private static int codePointBefore(CharSequence text, int end) {
@@ -120,7 +182,7 @@ public final class TextDeletionHelper {
             }
         }
 
-        CharSequence before = ic.getTextBeforeCursor(12, 0);
+        CharSequence before = ic.getTextBeforeCursor(LOOKBEHIND_CODE_UNITS, 0);
         if (before == null || before.length() == 0) {
             // Fallback for editors with an active selection on API 4-8 or non-standard ICs.
             ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL));

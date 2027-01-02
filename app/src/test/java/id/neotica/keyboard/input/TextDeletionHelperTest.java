@@ -64,7 +64,7 @@ public class TextDeletionHelperTest {
     public void deleteBackward_deletesFullSurrogatePairViaInputConnection() {
         InputConnection ic = mock(InputConnection.class);
         String grinning = new String(Character.toChars(0x1F600));
-        when(ic.getTextBeforeCursor(12, 0)).thenReturn("x" + grinning);
+        when(ic.getTextBeforeCursor(64, 0)).thenReturn("x" + grinning);
 
         TextDeletionHelper.deleteBackward(ic);
 
@@ -75,7 +75,7 @@ public class TextDeletionHelperTest {
     public void deleteBackward_deletesSurrogatePairPlusVS16() {
         InputConnection ic = mock(InputConnection.class);
         String eye = new String(Character.toChars(0x1F441)) + "\uFE0F";
-        when(ic.getTextBeforeCursor(12, 0)).thenReturn(eye);
+        when(ic.getTextBeforeCursor(64, 0)).thenReturn(eye);
 
         TextDeletionHelper.deleteBackward(ic);
 
@@ -85,7 +85,7 @@ public class TextDeletionHelperTest {
     @Test
     public void deleteBackward_fallsBackToKeyEventWhenEmpty() {
         InputConnection ic = mock(InputConnection.class);
-        when(ic.getTextBeforeCursor(3, 0)).thenReturn("");
+        when(ic.getTextBeforeCursor(64, 0)).thenReturn("");
 
         TextDeletionHelper.deleteBackward(ic);
 
@@ -144,7 +144,41 @@ public class TextDeletionHelperTest {
         InputConnection ic = mock(InputConnection.class);
         String thumbsUp = new String(Character.toChars(0x1F44D));
         String medium = new String(Character.toChars(0x1F3FD));
-        when(ic.getTextBeforeCursor(12, 0)).thenReturn("hi " + thumbsUp + medium);
+        when(ic.getTextBeforeCursor(64, 0)).thenReturn("hi " + thumbsUp + medium);
+
+        TextDeletionHelper.deleteBackward(ic);
+
+        verify(ic).deleteSurroundingText(4, 0);
+    }
+
+
+    @Test
+    public void computeDeleteLength_deletesFlagsKeycapsZwjAndTagSequences() {
+        String flagId = "\uD83C\uDDEE\uD83C\uDDE9"; // 🇮🇩
+        assertEquals(4, TextDeletionHelper.computeDeleteLength(flagId));
+        assertEquals(4, TextDeletionHelper.computeDeleteLength("hi " + flagId));
+
+        String keycap1 = "1\uFE0F\u20E3"; // 1️⃣
+        assertEquals(3, TextDeletionHelper.computeDeleteLength(keycap1));
+        assertEquals(2, TextDeletionHelper.computeDeleteLength("1\u20E3"));
+
+        String technologist = "\uD83D\uDC69\u200D\uD83D\uDCBB"; // 👩‍💻
+        assertEquals(5, TextDeletionHelper.computeDeleteLength(technologist));
+        assertEquals(5, TextDeletionHelper.computeDeleteLength("x" + technologist));
+
+        String tonedTechnologist = "\uD83D\uDC69\uD83C\uDFFD\u200D\uD83D\uDCBB"; // 👩🏽‍💻
+        assertEquals(7, TextDeletionHelper.computeDeleteLength(tonedTechnologist));
+
+        // England subdivision flag: U+1F3F4 + tags 'gbeng' + cancel tag U+E007F.
+        String england = "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F";
+        assertEquals(14, TextDeletionHelper.computeDeleteLength(england));
+    }
+
+    @Test
+    public void deleteBackward_deletesWholeFlagSequence() {
+        InputConnection ic = mock(InputConnection.class);
+        String flagId = "\uD83C\uDDEE\uD83C\uDDE9";
+        when(ic.getTextBeforeCursor(64, 0)).thenReturn("hi " + flagId);
 
         TextDeletionHelper.deleteBackward(ic);
 

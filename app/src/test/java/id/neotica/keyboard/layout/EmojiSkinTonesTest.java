@@ -9,13 +9,14 @@ import static org.junit.Assert.assertTrue;
 public class EmojiSkinTonesTest {
 
     @Test
-    public void recognizesToneCapableBasesOnly() {
+    public void recognizesAllToneCapableBasesFromCatalog() {
         assertTrue(EmojiSkinTones.supportsSkinTones(0x1F44D)); // 👍
         assertTrue(EmojiSkinTones.supportsSkinTones(0x261D)); // ☝
         assertTrue(EmojiSkinTones.supportsSkinTones(0x1FAF6)); // heart hands
+        assertTrue(EmojiSkinTones.supportsSkinTones(0x1FAF9)); // Emoji 18 base
+        assertTrue(EmojiSkinTones.supportsSkinTones(0x1FAFA)); // Emoji 18 base
         assertFalse(EmojiSkinTones.supportsSkinTones(0x1F600)); // 😀
-        assertFalse(EmojiSkinTones.supportsSkinTones(0x1FAF9)); // not in Emoji 17 catalog
-        assertEquals(133, EmojiSkinTones.baseCount());
+        assertEquals(135, EmojiSkinTones.baseCount());
         assertEquals(6, EmojiSkinTones.TONE_COUNT);
     }
 
@@ -40,6 +41,30 @@ public class EmojiSkinTonesTest {
         String pointing = EmojiSkinTones.getEmoji(0x261D, 3);
         assertEquals("\u261D" + new String(Character.toChars(0x1F3FD)), pointing);
         assertEquals(3, pointing.length());
+    }
+
+    @Test
+    public void handlesVs16BaseAndRejectsSequences() {
+        String handWithVs16 = "\uD83D\uDD90\uFE0F"; // 🖐️
+        assertTrue(EmojiSkinTones.supportsSkinTones(handWithVs16));
+        assertEquals(handWithVs16, EmojiSkinTones.getEmoji(handWithVs16, 0));
+        // Toned variant drops VS16, matching NeoticaEmoji catalog sequences.
+        String toned = EmojiSkinTones.getEmoji(handWithVs16, 3);
+        assertEquals("\uD83D\uDD90\uD83C\uDFFD", toned);
+        assertEquals(4, toned.length());
+
+        // ZWJ, flags, keycaps and non-tone single emojis are never tone-capable.
+        String technologist = "\uD83D\uDC69\u200D\uD83D\uDCBB";
+        assertFalse(EmojiSkinTones.supportsSkinTones(technologist));
+        assertEquals(technologist, EmojiSkinTones.getEmoji(technologist, 4));
+        String flag = "\uD83C\uDDEE\uD83C\uDDE9";
+        assertFalse(EmojiSkinTones.supportsSkinTones(flag));
+        assertEquals(flag, EmojiSkinTones.getEmoji(flag, 2));
+        String keycap = "1\uFE0F\u20E3";
+        assertFalse(EmojiSkinTones.supportsSkinTones(keycap));
+        assertFalse(EmojiSkinTones.supportsSkinTones("\uD83D\uDE00"));
+        assertFalse(EmojiSkinTones.supportsSkinTones(""));
+        assertFalse(EmojiSkinTones.supportsSkinTones((String) null));
     }
 
     @Test
