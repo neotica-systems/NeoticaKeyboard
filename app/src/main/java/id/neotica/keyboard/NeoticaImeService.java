@@ -632,17 +632,21 @@ public final class NeoticaImeService extends InputMethodService
     }
 
     @Override
-    public void onEmojiSelected(int codePoint, int skinToneIndex) {
+    public void onEmojiSelected(String baseEmoji, int skinToneIndex) {
+        if (baseEmoji == null || baseEmoji.length() == 0) {
+            return;
+        }
         lastSpacePressTime = 0L;
         playClickSound(0);
-        boolean toneCapable = skinToneSupported && EmojiSkinTones.supportsSkinTones(codePoint);
+        boolean toneCapable = skinToneSupported && EmojiSkinTones.supportsSkinTones(baseEmoji);
         int tone = toneCapable ? KeyboardPrefs.clampEmojiSkinTone(skinToneIndex) : 0;
+        String emoji = skinToneSupported ? EmojiSkinTones.getEmoji(baseEmoji, tone) : baseEmoji;
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
-            ic.commitText(EmojiSkinTones.getEmoji(codePoint, tone), 1);
+            ic.commitText(emoji, 1);
         }
         if (prefs != null) {
-            prefs.recordRecentEmoji(codePoint);
+            prefs.recordRecentEmoji(baseEmoji);
             if (toneCapable) {
                 prefs.setEmojiSkinTone(tone);
                 emojiSkinTone = tone;

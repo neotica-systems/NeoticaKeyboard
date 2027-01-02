@@ -37,6 +37,7 @@ public final class KeyboardPrefs {
     public static final String KEY_FHLTR_ENABLED = "fhltr_enabled";
     public static final String KEY_SHOW_LAUNCHER_ICON = "show_launcher_icon";
     public static final String KEY_RECENT_EMOJIS = "recent_emojis";
+    public static final String KEY_RECENT_EMOJIS_V2 = "recent_emojis_v2";
 
     public static final String KEY_NUMBER_ROW = "number_row";
     public static final String KEY_NUMBER_ROW_PASSWORDS = "number_row_for_passwords";
@@ -232,17 +233,133 @@ public final class KeyboardPrefs {
         prefs.edit().putBoolean(KEY_SHOW_LAUNCHER_ICON, enabled).commit();
     }
 
-    public int[] getRecentEmojis() {
-        String raw = prefs.getString(KEY_RECENT_EMOJIS, "");
-        return parseRecentEmojis(raw);
+    /**
+     * Recent base emojis (canonical Emoji strings, including multi-codepoint flags/ZWJ).
+     * Reads the v2 hex-sequence format, migrating legacy single-codepoint entries on first use.
+     */
+    public String[] getRecentEmojis() {
+        String rawV2 = prefs.getString(KEY_RECENT_EMOJIS_V2, null);
+        if (rawV2 != null && rawV2.length() > 0) {
+            return parseRecentEmojis(rawV2);
+        }
+        String legacyRaw = prefs.getString(KEY_RECENT_EMOJIS, "");
+        String[] migrated = migrateLegacyRecentEmojis(legacyRaw);
+        if (migrated.length > 0) {
+            prefs.edit().putString(KEY_RECENT_EMOJIS_V2, serializeRecentEmojis(migrated)).commit();
+        }
+        return migrated;
     }
 
-    public void recordRecentEmoji(int codePoint) {
-        int[] updated = pushRecentEmoji(getRecentEmojis(), codePoint, MAX_RECENT_EMOJIS);
-        prefs.edit().putString(KEY_RECENT_EMOJIS, serializeRecentEmojis(updated)).commit();
+    public void recordRecentEmoji(String emoji) {
+        if (emoji == null || emoji.length() == 0) {
+            return;
+        }
+        String[] updated = pushRecentEmoji(getRecentEmojis(), emoji, MAX_RECENT_EMOJIS);
+        prefs.edit().putString(KEY_RECENT_EMOJIS_V2, serializeRecentEmojis(updated)).commit();
     }
 
-    public static int[] parseRecentEmojis(String raw) {
+    /** Parses the v2 format: emoji sequences separated by ';', codepoints within by ','. */
+    public static String[] parseRecentEmojis(String raw) {
+        if (raw == null || raw.length() == 0) {
+            return new String[0];
+        }
+        String[] groups = raw.split(";");
+        List<String> list = new ArrayList<String>(groups.length);
+        for (int g = 0; g < groups.length; g++) {
+            String group = groups[g].trim();
+            if (group.length() == 0) {
+                continue;
+            }
+            String[] tokens = group.split(",");
+            StringBuilder emoji = new StringBuilder();
+            boolean valid = true;
+            for (int i = 0; i < tokens.length; i++) {
+                String tok = tokens[i].trim();
+                if (tok.length() == 0) {
+                    valid = false;
+                    break;
+                }
+                try {
+                    int cp = Integer.parseInt(tok, 16);
+                    if (!Character.isValidCodePoint(cp) || (cp >= 0xD800 && cp <= 0xDFFF) || cp == 0) {
+                        valid = false;
+                        break;
+                    }
+                    emoji.appendCodePoint(cp);
+                } catch (NumberFormatException ignored) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (valid && emoji.length() > 0) {
+                String value = emoji.toString();
+                if (!list.contains(value)) {
+                    list.add(value);
+                }
+            }
+        }
+        return list.toArray(new String[list.size()]);
+    }
+
+    public static String serializeRecentEmojis(String[] emojis) {
+        if (emojis == null || emojis.length == 0) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(emojis.length * 8);
+        for (int i = 0; i < emojis.length; i++) {
+            String emoji = emojis[i];
+            if (emoji == null || emoji.length() == 0) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(';');
+            }
+            int index = 0;
+            boolean first = true;
+            while (index < emoji.length()) {
+                int cp = emoji.codePointAt(index);
+                if (!first) {
+                    sb.append(',');
+                }
+                first = false;
+                sb.append(Integer.toHexString(cp).toUpperCase());
+                index += Character.charCount(cp);
+            }
+        }
+        return sb.toString();
+    }
+
+    public static String[] pushRecentEmoji(String[] existing, String emoji, int maxSize) {
+        if (emoji == null || emoji.length() == 0 || maxSize <= 0) {
+            return existing != null ? existing : new String[0];
+        }
+        List<String> list = new ArrayList<String>(maxSize);
+        list.add(emoji);
+        if (existing != null) {
+            for (int i = 0; i < existing.length && list.size() < maxSize; i++) {
+                String item = existing[i];
+                if (item != null && item.length() > 0 && !item.equals(emoji)) {
+                    list.add(item);
+                }
+            }
+        }
+        return list.toArray(new String[list.size()]);
+    }
+
+    /** Converts legacy comma-separated hex single-codepoint recents into emoji strings. */
+    public static String[] migrateLegacyRecentEmojis(String legacyRaw) {
+        int[] codePoints = parseLegacyRecentEmojiCodePoints(legacyRaw);
+        List<String> list = new ArrayList<String>(codePoints.length);
+        for (int i = 0; i < codePoints.length; i++) {
+            String emoji = new String(Character.toChars(codePoints[i]));
+            if (!list.contains(emoji)) {
+                list.add(emoji);
+            }
+        }
+        return list.toArray(new String[list.size()]);
+    }
+
+    private static int[] parseLegacyRecentEmojiCodePoints(String raw) {
         if (raw == null || raw.length() == 0) {
             return new int[0];
         }
@@ -267,36 +384,5 @@ public final class KeyboardPrefs {
             result[i] = list.get(i).intValue();
         }
         return result;
-    }
-
-    public static String serializeRecentEmojis(int[] codePoints) {
-        if (codePoints == null || codePoints.length == 0) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder(codePoints.length * 6);
-        for (int i = 0; i < codePoints.length; i++) {
-            if (i > 0) {
-                sb.append(',');
-            }
-            sb.append(Integer.toHexString(codePoints[i]).toUpperCase());
-        }
-        return sb.toString();
-    }
-
-    public static int[] pushRecentEmoji(int[] existing, int codePoint, int maxSize) {
-        List<Integer> list = new ArrayList<Integer>(maxSize);
-        list.add(Integer.valueOf(codePoint));
-        if (existing != null) {
-            for (int i = 0; i < existing.length && list.size() < maxSize; i++) {
-                if (existing[i] != codePoint) {
-                    list.add(Integer.valueOf(existing[i]));
-                }
-            }
-        }
-        int[] out = new int[list.size()];
-        for (int i = 0; i < list.size(); i++) {
-            out[i] = list.get(i).intValue();
-        }
-        return out;
     }
 }

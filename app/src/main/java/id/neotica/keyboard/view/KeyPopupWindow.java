@@ -10,6 +10,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.PopupWindow;
 
+import id.neotica.keyboard.layout.KeyboardLayouts;
+
 /**
  * Lightweight Canvas-rendered popup for:
  * <ol>
@@ -203,8 +205,10 @@ public final class KeyPopupWindow {
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint selPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint symbolPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF bgRect = new RectF();
         private final RectF cellRect = new RectF();
+        private final RectF symbolRect = new RectF();
 
         private KeyboardTheme theme = KeyboardTheme.INDIGO;
         private boolean multiMode = false;
@@ -237,6 +241,7 @@ public final class KeyPopupWindow {
             borderPaint.setColor(theme.popupBorder);
             selPaint.setColor(theme.popupSelectedBg);
             textPaint.setColor(theme.textPrimary);
+            symbolPaint.setColor(theme.textPrimary);
         }
 
         void configureSingle(String label, int w, int h) {
@@ -298,7 +303,14 @@ public final class KeyPopupWindow {
                         canvas.drawRoundRect(cellRect, cellRadius, cellRadius, selPaint);
                     }
                     String item = items[i];
-                    if (FhltrGlyphRenderer.isFhltrLabel(item)) {
+                    float centerX = (left + right) / 2f;
+                    if (KeyboardLayouts.POPUP_LABEL_EMOJI.equals(item)) {
+                        float iconR = Math.min(cellW, h - pad * 2f) * 0.27f;
+                        drawSmileySymbol(canvas, centerX, h / 2f, iconR);
+                    } else if (KeyboardLayouts.POPUP_LABEL_SETTINGS.equals(item)) {
+                        float iconR = Math.min(cellW, h - pad * 2f) * 0.29f;
+                        drawGearSymbol(canvas, centerX, h / 2f, iconR);
+                    } else if (FhltrGlyphRenderer.isFhltrLabel(item)) {
                         fhltrRenderer.drawLabel(canvas, cellRect, item, theme.textPrimary, theme.textHint);
                     } else {
                         if (emojiMode) {
@@ -306,14 +318,52 @@ public final class KeyPopupWindow {
                             textPaint.setTextSize(Math.min(cellW, h - pad * 2f) * 0.62f);
                         } else {
                             textPaint.setTypeface(Typeface.DEFAULT_BOLD);
-                            textPaint.setTextSize(item.length() > 1 ? 13f * density : 17f * density);
+                            textPaint.setTextSize(item.length() > 2 ? 13f * density : 17f * density);
                         }
                         Paint.FontMetrics fm = textPaint.getFontMetrics();
                         float baseline = (h - fm.ascent - fm.descent) / 2f;
-                        canvas.drawText(item, (left + right) / 2f, baseline, textPaint);
+                        canvas.drawText(item, centerX, baseline, textPaint);
                     }
                 }
             }
+        }
+
+        /** Reuses the keyboard's smiley drawing for the emoji popup item. */
+        private void drawSmileySymbol(Canvas canvas, float cx, float cy, float r) {
+            symbolPaint.setStyle(Paint.Style.STROKE);
+            symbolPaint.setStrokeWidth(Math.max(1.3f, 1.5f * density));
+            symbolPaint.setColor(theme.textPrimary);
+            canvas.drawCircle(cx, cy, r, symbolPaint);
+
+            symbolPaint.setStyle(Paint.Style.FILL);
+            float eyeR = Math.max(1.1f, r * 0.14f);
+            canvas.drawCircle(cx - r * 0.33f, cy - r * 0.20f, eyeR, symbolPaint);
+            canvas.drawCircle(cx + r * 0.33f, cy - r * 0.20f, eyeR, symbolPaint);
+
+            symbolPaint.setStyle(Paint.Style.STROKE);
+            symbolRect.set(cx - r * 0.48f, cy - r * 0.30f, cx + r * 0.48f, cy + r * 0.52f);
+            canvas.drawArc(symbolRect, 20f, 140f, false, symbolPaint);
+        }
+
+        /** Lightweight Canvas gear icon for the Settings popup item (no font dependency). */
+        private void drawGearSymbol(Canvas canvas, float cx, float cy, float r) {
+            symbolPaint.setStyle(Paint.Style.STROKE);
+            symbolPaint.setStrokeWidth(Math.max(1.4f, 1.6f * density));
+            symbolPaint.setStrokeCap(Paint.Cap.ROUND);
+            symbolPaint.setColor(theme.textPrimary);
+            canvas.drawCircle(cx, cy, r * 0.58f, symbolPaint);
+            for (int i = 0; i < 8; i++) {
+                double angle = i * Math.PI / 4.0;
+                float cos = (float) Math.cos(angle);
+                float sin = (float) Math.sin(angle);
+                canvas.drawLine(
+                        cx + cos * r * 0.72f,
+                        cy + sin * r * 0.72f,
+                        cx + cos * r * 1.02f,
+                        cy + sin * r * 1.02f,
+                        symbolPaint);
+            }
+            canvas.drawCircle(cx, cy, r * 0.22f, symbolPaint);
         }
     }
 }

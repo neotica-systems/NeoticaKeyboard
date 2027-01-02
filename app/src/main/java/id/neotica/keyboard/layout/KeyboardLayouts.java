@@ -279,8 +279,8 @@ public final class KeyboardLayouts {
 
     /**
      * Builds the {@link KeyboardSpec} with all layout options plus an optional script-switch
-     * popup label ({@link #POPUP_LABEL_FH} or {@link #POPUP_LABEL_EN}) injected into emoji/?123
-     * long-press popups when the standalone FH/EN switcher key is hidden.
+     * popup label ({@link #POPUP_LABEL_FH} or {@link #POPUP_LABEL_EN}) injected into the
+     * combined comma/emoji key popup when the standalone FH/EN switcher key is hidden.
      */
     public static KeyboardSpec build(
             int mode,
@@ -296,7 +296,7 @@ public final class KeyboardLayouts {
             case MODE_SYMBOLS_1:
                 return buildSymbols1(resolvedEnter, emojiKeyEnabled, scriptPopupLabel);
             case MODE_SYMBOLS_2:
-                return buildSymbols2(resolvedEnter, emojiKeyEnabled, scriptPopupLabel);
+                return buildSymbols2(resolvedEnter, emojiKeyEnabled);
             case MODE_NUMBER:
                 return buildNumpad(resolvedEnter);
             case MODE_PHONE:
@@ -361,7 +361,7 @@ public final class KeyboardLayouts {
         KeyRow row4;
         if (variant == VARIANT_EMAIL) {
             row4 = new KeyRow(new KeySpec[]{
-                    symbolsKey(1.4f, emojiKeyEnabled, scriptPopupLabel),
+                    symbolsKey(1.4f, emojiKeyEnabled),
                     sym('@', null, chars("._-"), 1.0f),
                     space(3.3f),
                     sym('.', null, chars("_-,"), 1.0f),
@@ -370,7 +370,7 @@ public final class KeyboardLayouts {
             }, 0f);
         } else if (variant == VARIANT_URL) {
             row4 = new KeyRow(new KeySpec[]{
-                    symbolsKey(1.4f, emojiKeyEnabled, scriptPopupLabel),
+                    symbolsKey(1.4f, emojiKeyEnabled),
                     sym('/', null, chars(":?&="), 1.0f),
                     space(3.3f),
                     sym('.', null, chars("-_~"), 1.0f),
@@ -381,7 +381,7 @@ public final class KeyboardLayouts {
             if (emojiKeyEnabled) {
                 // Gboard-style merged comma/emoji key beside the spacebar.
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.3f, true, scriptPopupLabel),
+                        symbolsKey(1.3f, true),
                         mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
                         emojiCommaKey(',', ",", 1.2f, scriptPopupLabel),
                         space(4.1f),
@@ -390,7 +390,7 @@ public final class KeyboardLayouts {
                 }, 0f);
             } else {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.3f, false, scriptPopupLabel),
+                        symbolsKey(1.3f, false),
                         mod(KEYCODE_SWITCH_SCRIPT, "FH", 1.0f, false),
                         sym(',', null, chars(";:"), 0.9f),
                         space(4.4f),
@@ -401,7 +401,7 @@ public final class KeyboardLayouts {
         } else {
             if (emojiKeyEnabled) {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.4f, true, scriptPopupLabel),
+                        symbolsKey(1.4f, true),
                         emojiCommaKey(',', ",", 1.3f, scriptPopupLabel),
                         space(4.7f),
                         sym('.', null, chars("?!,'\"-:/"), 1.0f),
@@ -409,7 +409,7 @@ public final class KeyboardLayouts {
                 }, 0f);
             } else {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.4f, false, scriptPopupLabel),
+                        symbolsKey(1.4f, false),
                         sym(',', null, chars(";:"), 1.0f),
                         space(5.0f),
                         sym('.', null, chars("?!,'\"-:/"), 1.0f),
@@ -487,7 +487,7 @@ public final class KeyboardLayouts {
         if (emojiKeyEnabled) {
             if (showScriptKey) {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.3f, true, scriptPopupLabel),
+                        symbolsKey(1.3f, true),
                         mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
                         emojiCommaKey(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), 1.2f, scriptPopupLabel),
                         space(4.1f),
@@ -497,7 +497,7 @@ public final class KeyboardLayouts {
                 }, 0f);
             } else {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.3f, true, scriptPopupLabel),
+                        symbolsKey(1.3f, true),
                         emojiCommaKey(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), 1.2f, scriptPopupLabel),
                         space(5.1f),
                         new KeySpec(FhltrGlyphs.P_PERIOD, fhltrStr(FhltrGlyphs.P_PERIOD), null, ".",
@@ -508,7 +508,7 @@ public final class KeyboardLayouts {
         } else {
             if (showScriptKey) {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.3f, false, scriptPopupLabel),
+                        symbolsKey(1.3f, false),
                         mod(KEYCODE_SWITCH_SCRIPT, "EN", 1.0f, false),
                         new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
                                 new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
@@ -519,7 +519,7 @@ public final class KeyboardLayouts {
                 }, 0f);
             } else {
                 row4 = new KeyRow(new KeySpec[]{
-                        symbolsKey(1.3f, false, scriptPopupLabel),
+                        symbolsKey(1.3f, false),
                         new KeySpec(FhltrGlyphs.P_COMMA, fhltrStr(FhltrGlyphs.P_COMMA), null, ",",
                                 new String[]{",", ";"}, null, 0.9f, TYPE_CHAR, false),
                         space(5.4f),
@@ -576,22 +576,15 @@ public final class KeyboardLayouts {
 
     /**
      * ?123 key; when the dedicated emoji key is hidden, its long-press offers Emoji + Settings.
-     * When the standalone FH/EN switcher is hidden, the script-switch label is injected into the
-     * popup (either alongside Emoji + Settings, or as the sole popup when the emoji key is shown).
+     * The script switcher is only exposed in the emoji key popup, never on ?123.
      */
-    private static KeySpec symbolsKey(float weight, boolean emojiKeyEnabled, String scriptPopupLabel) {
+    private static KeySpec symbolsKey(float weight, boolean emojiKeyEnabled) {
         if (emojiKeyEnabled) {
-            if (scriptPopupLabel == null) {
-                return mod(KEYCODE_MODE_SYMBOLS, "?123", weight, false);
-            }
-            return new KeySpec(KEYCODE_MODE_SYMBOLS, "?123", null, null,
-                    new String[]{scriptPopupLabel}, null, weight, TYPE_MODIFIER, false);
+            return mod(KEYCODE_MODE_SYMBOLS, "?123", weight, false);
         }
-        String[] popups = scriptPopupLabel == null
-                ? new String[]{POPUP_LABEL_EMOJI, POPUP_LABEL_SETTINGS}
-                : new String[]{POPUP_LABEL_EMOJI, scriptPopupLabel, POPUP_LABEL_SETTINGS};
         return new KeySpec(KEYCODE_MODE_SYMBOLS, "?123", null, null,
-                popups, null, weight, TYPE_MODIFIER, false);
+                new String[]{POPUP_LABEL_EMOJI, POPUP_LABEL_SETTINGS}, null,
+                weight, TYPE_MODIFIER, false);
     }
 
     /** Dedicated digit row inserted above the letter rows when the number-row option is on. */
@@ -686,8 +679,7 @@ public final class KeyboardLayouts {
         return new KeyboardSpec(MODE_SYMBOLS_1, VARIANT_NORMAL, new KeyRow[]{row1, row2, row3, row4});
     }
 
-    private static KeyboardSpec buildSymbols2(
-            String enterLabel, boolean emojiKeyEnabled, String scriptPopupLabel) {
+    private static KeyboardSpec buildSymbols2(String enterLabel, boolean emojiKeyEnabled) {
         KeyRow row1 = new KeyRow(new KeySpec[]{
                 sym('~', null, null, 1f),
                 sym('`', null, null, 1f),
@@ -716,7 +708,7 @@ public final class KeyboardLayouts {
         }, 0f);
 
         KeyRow row3 = new KeyRow(new KeySpec[]{
-                symbolsKey(1.5f, emojiKeyEnabled, scriptPopupLabel),
+                symbolsKey(1.5f, emojiKeyEnabled),
                 sym('=', null, chars("\u2260\u2248"), 1f),
                 sym('{', null, null, 1f),
                 sym('}', null, null, 1f),
